@@ -4,6 +4,21 @@
 
 [下载 Windows x64 版](https://github.com/Natsuyoi/Aincrad/releases/tag/v1.0.11) · [安装与卸载](INSTALL.md) · [工程设计](#engineering) · [测试与验收](#validation)
 
+## 33 秒实录：让两个 AI 工具修复报名超员
+
+**2 个名额却录取了 3 人。** 同一个人重复报名，占了两个位置。下面是 Aincrad 在一个多文件 Node.js 示例项目中实际修复这个问题的过程。
+
+![SeatFlow 实录：Asuna 自动分工，Codex 修改报名和名单逻辑，DeepSeek Harness 审查，返工补测后 11 项测试通过并写回项目](docs/seatflow.gif)
+
+| 同一组输入：小林、阿乐、小林、小雨 | 程序实际输出 |
+| --- | --- |
+| 修复前 | 已报名：小林、阿乐、小林 |
+| 修复后 | 已报名：小林、阿乐；候补：小雨 |
+
+[运行示例与复盘](examples/seatflow/README.md) · [报名逻辑](examples/seatflow/seats.mjs) · [回归测试](examples/seatflow/registration.test.mjs) · [单独播放 GIF](docs/seatflow.gif)
+
+Asuna 按角色专长派单，Codex 开发，DeepSeek Harness 通过本地 Ollama 复核。首轮 10 项测试通过后，按需求中的两轮验收规则退回补测。Codex 新增一个边界用例，最终 **11 项通过，3 个文件写回项目**。本次是测试覆盖补强，不是把一次失败的测试改成通过。
+
 ## 18 秒看完一次真实协作
 
 **只发一条消息，拿到一份已复核的通知。** Asuna 根据成员专长分工，内容编辑起草，质量审查逐项核对，Asuna 定稿并把文件保存到项目目录。中间没有人工转发。
