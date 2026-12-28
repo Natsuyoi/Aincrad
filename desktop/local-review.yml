@@ -1,0 +1,20 @@
+- id: agent-default-model
+  config:
+    provider: aincrad-local
+    model: !!js process.env.AINCRAD_REVIEW_MODEL
+- id: llm-pi-ai
+  config:
+    providers:
+      aincrad-local:
+        displayName: Aincrad local Ollama
+        api: openai-completions
+        baseURL: !!js process.env.AINCRAD_LOCAL_URL
+        apiKeyEnv: AINCRAD_LOCAL_PLACEHOLDER
+        defaultMaxTokens: 1024
+        retryPolicy:
+          mode: normal
+          maxRetries: 0
+        models:
+          - id: !!js process.env.AINCRAD_REVIEW_MODEL
+            name: Aincrad Review
+            contextWindow: 32768

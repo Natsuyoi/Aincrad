@@ -1,0 +1,148 @@
+.center {
+  width: min(710px, 94vw);
+  overflow-wrap: anywhere;
+}
+.center nav,
+.steps,
+.steps span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.center nav {
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.center .steps {
+  color: var(--accent);
+  padding: 11px 14px;
+  background: var(--tint);
+  border-radius: 12px;
+}
+.steps span:last-child svg {
+  display: none;
+}
+.center h3 {
+  font-size: 15px;
+  margin: 18px 0 8px;
+}
+.catalog {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.catalog button {
+  border: 1px solid var(--line);
+  padding: 14px;
+}
+.catalog button div {
+  flex: 1;
+}
+.catalog small {
+  white-space: normal;
+  line-height: 1.6;
+}
+.center details {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 0;
+}
+.center summary {
+  cursor: pointer;
+}
+.center .events {
+  max-height: 180px;
+  margin: 18px 0;
+  padding: 12px 16px;
+  background: var(--side);
+  border-radius: 12px;
+}
+.center .copy {
+  font-size: 13px;
+}
+.center p {
+  line-height: 1.85;
+}
+.center label {
+  min-width: 0;
+}
+.center .error {
+  font-size: 14px;
+}
+
+.briefbox {
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 14px;
+}
+.briefbox:focus-within {
+  border-color: var(--accent);
+}
+.center #goal {
+  background: transparent;
+  outline: none;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  padding: 5px;
+  height: 96px;
+  font-size: 16px;
+}
+.briefbar,
+.teamtitle,
+.assignments > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.briefbar {
+  color: var(--muted);
+  padding: 0 5px;
+}
+.briefbar select {
+  margin: 0;
+  width: auto;
+  max-width: 70%;
+  border: none;
+  padding: 6px 0;
+}
+.briefbar small {
+  margin-left: auto;
+}
+.teamtitle {
+  justify-content: space-between;
+  margin: 14px 0 6px;
+}
+.assignments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.assignments > div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.assignments > div > div {
+  min-width: 0;
+}
+.assignments b {
+  display: block;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.center .adjust {
+  border: none;
+}
+.adjust summary {
+  font-size: 13px;
+  color: var(--muted);
+}
+.center footer {
+  margin-top: 6px;
+}

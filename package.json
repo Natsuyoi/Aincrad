@@ -1,0 +1,30 @@
+{
+  "name": "aincrad-workbench",
+  "version": "1.0.11",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test tests/stack.test.mjs tests/web.test.mjs tests/contracts.test.mjs tests/evidence.test.mjs tests/setup.test.mjs tests/routes.test.mjs tests/organize.test.mjs tests/guide.test.mjs tests/assistant.test.mjs tests/providers.test.mjs tests/flow.test.mjs tests/group.test.mjs tests/code.test.mjs tests/memory.test.mjs tests/project.test.mjs tests/tools.test.mjs tests/resilience.test.mjs && node tests/muse.cjs && electron . --smoke",
+    "portable": "npm run build && node portable.mjs"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "react": "19.2.5",
+    "react-dom": "19.2.5",
+    "lucide-react": "0.545.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "esbuild": "0.25.12",
+    "electron": "43.3.0"
+  }
+}
+
+
