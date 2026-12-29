@@ -7,10 +7,10 @@
 **把需求发进工作群，Asuna 负责分工、跟进审查，把成果带回来。**
 
 <p>
-  <img src="src/avatar/characters/gpt-dragon-chibi/poster.png" width="16%" alt="GPT 龙娘">
-  <img src="src/avatar/characters/claude-nun/base-chibi.webp" width="16%" alt="Claude 修女">
-  <img src="src/avatar/asuna-studio/poster.webp" width="18%" alt="工坊助理 Asuna">
-  <img src="src/avatar/characters/deepseek-whale/base-chibi.webp" width="16%" alt="DeepSeek 鲸鱼">
+  <img src="docs/team/dragon-build.gif" width="16%" alt="GPT 龙娘 · 制作模型">
+  <img src="docs/team/claude-work.gif" width="16%" alt="Claude 修女 · 工作中">
+  <img src="docs/team/asuna-wait.gif" width="18%" alt="Asuna · 等待成员回传">
+  <img src="docs/team/whale-done.gif" width="16%" alt="DeepSeek 鲸鱼 · 庆祝完成">
   <img src="src/avatar/characters/gemini-cat/base-chibi.webp" width="16%" alt="Gemini 猫娘">
 </p>
 
@@ -22,7 +22,13 @@
 
 </div>
 
-用多个 AI 做同一个项目，最耗心思的往往是把需求、代码和审查意见在几个窗口之间来回传递。Aincrad 把这件事放进一个工作群。你可以只看最终交付，也可以展开记录，查清**谁改了什么、为什么被退回、最后通过了哪些测试**。
+**Aincrad 是一款运行在 Windows 上的多智能体协作工作台。** 你可以把已有的模型 API、本机 AI 客户端和 Ollama 放进同一个项目。Asuna 是默认助理，负责把一句需求变成分工计划，跟进执行与复审，最后把结果交回原来的会话。
+
+用多个 AI 做项目时，最费心的往往是交接：审查员看的是哪一版代码？上次发现的问题改了吗？这次测试跑过没有？Aincrad 把**需求、阶段产物、审查意见和验证结果**放在同一条任务记录里。平时只看交付，需要追溯时再展开。
+
+[看开发实录](#case)　·　[了解协作流程](#workflow)　·　[配置模型](#models)　·　[阅读工程设计](#engineering)
+
+<a id="case"></a>
 
 ## 一次真实的跨模型协作
 
@@ -40,6 +46,37 @@
 | 修复后 | 小林、阿乐 | 小雨 |
 
 [查看实现](examples/seatflow/seats.mjs) · [阅读回归测试](examples/seatflow/registration.test.mjs) · [在本机复现结果](examples/seatflow/README.md)
+
+<a id="workflow"></a>
+
+## 一条需求如何变成可验收的成果？
+
+**01　确定范围**　只想讨论方案时，直接私聊或在群里提问。需要改文件时，先选项目目录，明确哪些文件可以改、什么结果算通过。项目目录决定工作位置，成员权限决定能做哪些操作。
+
+**02　组队与分工**　Asuna 根据任务和成员专长提出计划。你可以给每位成员指定岗位、人设和模型。工作台检查候选人是否在群内，并避免由同一个成员执行和审查。一个模型可以承担多个角色，跨模型复核则需要不同的模型连接。
+
+**03　执行与验证**　文档任务传递草稿和审查意见。代码任务可以识别 React、Vue、FastAPI 与 Django 等项目特征，在支持的环境中对副本运行测试或浏览器验收。检查 Git Diff 时，可以对照本轮测试结果判断变更是否符合要求。
+
+**04　退回或交付**　审查指出缺口时，作者根据具体意见修订，再提交复核。遇到权限不足、服务限流或审查结论不明确时，工作台会记录原因，按配置暂停、等待或改用备用服务。最终结果回到原群，阶段记录默认折叠。
+
+### 工作台里的三个空间
+
+| 位置 | 用法 | 什么时候打开 |
+| :--- | :--- | :--- |
+| 项目与会话 | 按目录组织工作，置顶、归档、恢复会话 | 同时维护多个项目，或接着上次的讨论继续 |
+| 工作群 | 查看当前发言者、任务阶段和审查记录，使用 Tab 采纳下一步建议 | 想知道工作卡在哪里，或需要补充要求 |
+| 团队与记忆 | 调整岗位、模型、头像和 Markdown 人设，管理成员记忆与项目知识 | 个人偏好只交给对应成员，团队约定放进项目知识库 |
+
+<details>
+<summary><b>试一试：给现有项目补一个回归测试</b></summary>
+
+在测试项目中选定目录，接入能运行开发任务的服务，再发送：
+
+> 请先复现重复报名占用名额的问题，补一条修复前会失败的测试，再做最小修改。请另一位成员检查名额为零、重复报名和候补顺序。交付时列出修改文件、测试命令和结果，不要改动无关文件。
+
+验收时看三件事：新增测试是否先失败再通过，候补顺序是否保持不变，最终差异里有没有无关修改。若缺少依赖或没有执行权限，应把未验证项单独列出。
+
+</details>
 
 ## 在工作群里能做什么？
 
@@ -71,6 +108,8 @@
 可以从这句话开始：
 
 > 为一个报名系统写上线检查清单。请一位成员起草，另一位专门找反例。每条都写明操作和预期结果，最后由 Asuna 在群里交付。
+
+<a id="models"></a>
 
 ### 可以接入哪些 AI？
 

@@ -7,10 +7,10 @@
 **Post a request in the group chat. Asuna assigns the work, coordinates reviews, and brings back the result.**
 
 <p>
-  <img src="src/avatar/characters/gpt-dragon-chibi/poster.png" width="16%" alt="GPT Dragon">
-  <img src="src/avatar/characters/claude-nun/base-chibi.webp" width="16%" alt="Claude Nun">
-  <img src="src/avatar/asuna-studio/poster.webp" width="18%" alt="Asuna in Workshop mode">
-  <img src="src/avatar/characters/deepseek-whale/base-chibi.webp" width="16%" alt="DeepSeek Whale">
+  <img src="docs/team/dragon-build.gif" width="16%" alt="GPT Dragon building a model">
+  <img src="docs/team/claude-work.gif" width="16%" alt="Claude reading at work">
+  <img src="docs/team/asuna-wait.gif" width="18%" alt="Asuna waiting for teammates">
+  <img src="docs/team/whale-done.gif" width="16%" alt="DeepSeek celebrating completion">
   <img src="src/avatar/characters/gemini-cat/base-chibi.webp" width="16%" alt="Gemini Cat">
 </p>
 
@@ -22,7 +22,13 @@
 
 </div>
 
-Working with several AI assistants often means copying requirements, patches, and review comments between windows. Aincrad keeps those handoffs in one conversation. Read the final answer or open the activity log to see **who changed what, why a draft came back, and which tests passed**.
+**Aincrad is a multi-agent workspace for Windows.** Bring model APIs, installed AI clients, and local Ollama models into one project. Asuna, the default coordinator, turns a request into a plan, tracks revisions, and returns the result to the original conversation.
+
+Handoffs are where details get lost. Which patch did the reviewer see? Did the author address the last objection? Were the tests run again? Aincrad keeps **the request, intermediate work, review comments, and verification results** in one task record. Read the result first and expand the history when you need the evidence.
+
+[Watch a real task](#case) · [Follow the workflow](#workflow) · [Connect models](#models) · [Explore the design](#engineering)
+
+<a id="case"></a>
 
 ## A real cross-model code review
 
@@ -40,6 +46,37 @@ With registrations arriving in the order Lin, Le, Lin, Yu, the second entry for 
 | After | Lin, Le | Yu |
 
 [Implementation](examples/seatflow/seats.mjs) · [Regression tests](examples/seatflow/registration.test.mjs) · [Reproduce the result](examples/seatflow/README.md)
+
+<a id="workflow"></a>
+
+## From request to acceptance
+
+**01　Set the scope.** Use a private chat or group conversation to discuss an idea. For file changes, choose a project folder and define what may change and what success looks like. The folder sets the working location; permissions control available operations.
+
+**02　Assign roles.** Asuna proposes a plan based on the request and the skills of available members. Each member can have a role, persona, and model. The dispatcher checks group membership and prevents the author from reviewing their own work. One model can play several roles; cross-model review requires different models.
+
+**03　Run and verify.** Document tasks pass drafts and feedback between members. For code tasks, the workspace recognizes project signals for React, Vue, FastAPI, and Django. In supported environments it can run tests or browser checks on a working copy. Compare the Git diff with the latest test evidence.
+
+**04　Revise or deliver.** When a reviewer finds a gap, the author revises the work and submits it again. Missing permissions, rate limits, and unclear verdicts are recorded. Depending on the issue and policy, the workflow pauses, waits, or uses a fallback. The result appears in the original group with the activity log collapsed.
+
+### Three places to work
+
+| Area | What it contains | When to use it |
+| :--- | :--- | :--- |
+| Projects and conversations | Folders, pinned chats, archives, and restored threads | Switch projects or pick up a previous discussion. |
+| Group chat | Active speaker, task stage, review trail, and Tab suggestions | Find a blocker or provide the next instruction. |
+| Team and memory | Roles, models, avatars, Markdown personas, member memory, and project knowledge | Keep personal preferences with one member and share conventions across a project. |
+
+<details>
+<summary><b>Try it: add a regression test to an existing project</b></summary>
+
+Select a test project, connect a service capable of development tasks, and send:
+
+> Reproduce the duplicate registration bug. Add a failing test before making the smallest fix. Ask another member to check zero capacity, duplicates, and waitlist order. Report changed files, test commands, and results. Leave unrelated files alone.
+
+Check that the new test failed before the fix and passed afterward, that waitlist order stayed intact, and that the diff contains no unrelated changes. Missing dependencies or permissions should be reported as gaps in verification.
+
+</details>
 
 ## What can the team do?
 
@@ -71,6 +108,8 @@ The team was asked to check concurrent bookings and seat availability after canc
 Try this prompt:
 
 > Write a launch checklist for a registration system. Have one person draft it and another look for counterexamples. Include an action and expected result for each item. Asuna, post the final checklist here.
+
+<a id="models"></a>
 
 ### Supported connections
 
