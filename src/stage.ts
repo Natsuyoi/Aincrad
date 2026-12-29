@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 type Event = { thread: string; stage: string; next?: string };
 declare global {
   interface Window {
@@ -28,23 +28,9 @@ function ping() {
     tone.stop(at + 0.24);
   } catch {}
 }
-export function useStage(thread: string, quiet = false) {
-  const [tips, set] = useState<Record<string, string>>({});
-  function finish({ thread: id, next, stage }: Event) {
-    if (!id) return;
-    if (!quiet) ping();
-    const tip = next
-      ? "请汇报「" +
-        stage.replace(/完成$/, "") +
-        "」的结果和「" +
-        next +
-        "」的进展。"
-      : stage === "已写入并回读成果"
-        ? "请列出交付文件、验收结果和复现步骤。"
-        : stage === "回复"
-          ? "请把刚才的建议整理成可执行的下一步。"
-          : "请总结本轮结论，列出尚待确认的事项。";
-    set((p) => ({ ...p, [id]: tip }));
+export function useStage(quiet=false) {
+  function finish({thread}:Event) {
+    if(thread&&!quiet)ping();
   }
   useEffect(() => window.phase.listen(finish), [quiet]);
   useEffect(() => {
@@ -56,9 +42,5 @@ export function useStage(thread: string, quiet = false) {
       document.removeEventListener("keydown", prime);
     };
   }, [quiet]);
-  return {
-    hint: tips[thread] || "",
-    finish,
-    clear: () => set((p) => ({ ...p, [thread]: "" })),
-  };
+  return { finish };
 }

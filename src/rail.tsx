@@ -21,6 +21,7 @@ type Props = {
   d: Doc;
   query: string;
   locked: boolean;
+  browsing?: boolean;
   save: (p: Partial<Doc>) => Promise<unknown>;
   jump: (p: string, t?: string, ids?: string[]) => void;
   edit: (p: Project) => void;
@@ -31,9 +32,8 @@ type Pop = {
   y: number;
   mode: "menu" | "rename" | "status";
 };
-export function Rail({ d, query, locked, save, jump, edit }: Props) {
+export function Rail({ d, query, locked, browsing, save, jump, edit }: Props) {
   const [pop, setPop] = useState<Pop | null>(null),
-    [archive, setArchive] = useState(false),
     [name, setName] = useState(""),
     [flows, setFlows] = useState<Flow[]>([]),
     [note, setNote] = useState("");
@@ -72,7 +72,6 @@ export function Rail({ d, query, locked, save, jump, edit }: Props) {
       collapsed: { ...d.collapsed, [row.project]: false },
     });
     jump(row.project, id);
-    setArchive(false);
     close();
   }
   useEffect(() => {
@@ -137,7 +136,7 @@ export function Rail({ d, query, locked, save, jump, edit }: Props) {
       >
         <button
           className="thread"
-          disabled={locked}
+          disabled={locked&&!browsing}
           title={a.title}
           onClick={() => jump(a.project, a.id)}
         >
@@ -243,30 +242,11 @@ export function Rail({ d, query, locked, save, jump, edit }: Props) {
       </div>
     );
   }
-  const old = d.threads.filter((t) => t.archived);
   return (
     <>
       <div className="grow scroll tree">
         {d.projects.map(project)}
         {project({ id: "", name: "独立会话", path: "" })}
-        {!!old.length && (
-          <>
-            <button
-              className="archiveToggle"
-              aria-expanded={archive}
-              onClick={() => setArchive(!archive)}
-            >
-              <Archive />
-              已归档 · {old.length}
-            </button>
-            {archive &&
-              old
-                .filter((t) =>
-                  t.title.toLowerCase().includes(query.toLowerCase()),
-                )
-                .map(row)}
-          </>
-        )}
       </div>
       {current && pop && (
         <div

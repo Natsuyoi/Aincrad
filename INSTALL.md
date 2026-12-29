@@ -1,13 +1,13 @@
-# Aincrad 1.0.12 · Windows x64
+# Aincrad 1.1.0 · Windows x64
 
-[下载安装包](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.12/Aincrad-1.0.12-Setup.exe) · [SHA-256](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.12/SHA256SUMS.txt)
+[下载安装包](https://github.com/Natsuyoi/Aincrad/releases/download/v1.1.0/Aincrad-1.1.0-Setup.exe) · [SHA-256](https://github.com/Natsuyoi/Aincrad/releases/download/v1.1.0/SHA256SUMS.txt)
 
 ## 安装和首次迁移
 
 1. 在下载目录打开 PowerShell，运行下方命令，与同版本 SHA256SUMS.txt 核对。若不一致，请勿运行。当前没有 Authenticode 签名，哈希不能代替签名。
 
    ~~~powershell
-   Get-FileHash .\Aincrad-1.0.12-Setup.exe -Algorithm SHA256
+   Get-FileHash .\Aincrad-1.1.0-Setup.exe -Algorithm SHA256
    ~~~
 
 2. 退出旧版（右键托盘 → 退出）。升级前请备份项目目录与 %APPDATA%\Aincrad-Community-111 整个文件夹。备份可能含私人信息和加密凭据，请勿上传。

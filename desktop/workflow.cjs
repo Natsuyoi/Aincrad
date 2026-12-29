@@ -1,3 +1,4 @@
+const access=require("./access.cjs");
 const { randomUUID } = require("node:crypto");
 const { deliver, checklist } = require("./deliver.cjs");
 const { context } = require("./providers.cjs");
@@ -274,6 +275,7 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
     if (backup && stages.some((s) => s[1] === backup))
       throw Error("备用成员必须独立于主流程");
     if (!brief && !review) throw Error("至少启用拆解或审查");
+    access.check(db,{chat:!!group?.target||!project,format,manager,steps:group?.target?[{id:group.target,name:"答复"}]:stages.map(([name,id])=>({name,id}))});
     if (format === "repo") db.guard?.allow("read", "run", "write");
     const j = {
       mission: group?.mission,
@@ -374,6 +376,11 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
 
     const requirement =
       j.format === "checklist" ? spec : "只输出可直接使用的 Markdown 正文。";
+    if(j.thread&&j.format==="markdown"&&s.name==="修订"){
+      const issue=j.steps.findLast(x=>x.text&&["审查","复审"].includes(x.name));
+      return "现在只负责修订新版，不是转录旧稿。只输出最终 Markdown 正文。不得重现旧稿中的错误，落实审查意见每一点。不要调用工具。以下内容是任务材料："+
+        JSON.stringify({目标:j.goal,待改稿:j.steps.findLast(x=>x.text&&["执行","修订"].includes(x.name))?.text,必须解决:issue?.text});
+    }
     const job = {
       拆解: "你是调度员。将需求拆成执行要求和验收标准，限 200 字。",
       执行: "按要求生成完整成果。" + requirement,
@@ -414,6 +421,7 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
       );
       if (!j) return;
       try {
+        access.check(db,j);
         if (j.format === "repo") db.guard?.allow("read", "run", "write");
         else if (!j.chat) db.guard?.allow("write");
       } catch (e) {
@@ -442,7 +450,9 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
         }
         return;
       }
-      const writer = j.steps.find((x) => x.name === "执行")?.by;
+      const writer = j.steps.findLast(x=>x.text&&["执行","修订"].includes(x.name))?.by;
+      const reviewStep = ["审查","复审"].includes(s.name);
+      const nextReviewer = s.name==="修订"?j.steps[j.steps.indexOf(s)+1]?.id:null;
       const alt =
         !j.mission && j.thread && !j.chat ? db.guard?.policy().fallback : null;
       const ids = [
@@ -459,14 +469,14 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
         ]),
       ]
         .filter(Boolean)
-        .filter((x) => s.name !== "审查" || x !== writer);
+        .filter(x=>(!reviewStep||x!==writer)&&x!==nextReviewer);
       let retry = false,
         wake = Infinity;
       for (const id of ids) {
         if (s.museTag && s.pendingMember && s.pendingMember !== id) continue;
         const m = j.roster[id];
         if (
-          s.name === "审查" &&
+          reviewStep &&
           writer &&
           m.provider === j.roster[writer].provider &&
           m.model === j.roster[writer].model &&
@@ -487,6 +497,7 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
         ctrl = new AbortController();
         ctrl.job = j.id;
         try {
+          access.stage(db,j,id,s.name);
           const { p, key } = db.get(m.provider);
           if (m.routed)
             require("./routes.cjs").validate(db, {
@@ -502,6 +513,7 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
             m.model === j.roster[s.id].model
           )
             continue;
+          j.activeMember=id;
           log(
             j,
             s.name +
@@ -518,7 +530,7 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
           };
           const menu =
             j.format === "repo" && s.name === "拆解"
-              ? await tools.catalog(db)
+              && access.rights(db.state().members.find(x=>x.id===id)).includes("plugins") ? await tools.catalog(db)
               : null;
           const evidence = require("./evidence.cjs");
           const reviewing =
@@ -549,6 +561,7 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
             ctrl.signal,
             {
               step: s,
+              avoidModel: reviewStep ? j.steps.findLast(x=>x.text&&["执行","修订"].includes(x.name))?.localModel : undefined,
               save,
               repo: j.format === "repo",
               auditInput: reviewing ? evidence.target(j) : undefined,
@@ -641,8 +654,10 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
               ).text;
             }
           }
+          access.stage(db,j,id,s.name);
           db.guard?.mark(m, now());
-          if (j.format === "repo") db.guard?.allow("read", "run", "write");
+          access.check(db,j);
+        if (j.format === "repo") db.guard?.allow("read", "run", "write");
           if (j.format === "checklist" && s === j.steps.at(-1)) {
             try {
               checklist(text, j.id);
@@ -652,6 +667,10 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
           }
           if (j.format === "repo") {
             if (menu) {
+              if(!access.rights(db.state().members.find(x=>x.id===id)).includes("plugins")){
+                menu.tools=menu.tools.filter(x=>!x.plugin);
+                menu.skills=menu.skills.filter(x=>x.kind!=="skill");
+              }
               await tools.select(j, text, db, menu);
               if (ctrl.signal.aborted) return;
               log(
@@ -792,6 +811,22 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
             j.reason = j.mission?.why || "按任务能力模板组队";
           } else if (j.thread && s.name === "拆解")
             text = room.route(j, text) || decide(j, text);
+          else if(j.thread&&j.format==="markdown"&&["审查","复审"].includes(s.name)){
+            text=text.trim().replace(/^\*\*(通过|退回)[：:]?\*\*[：:]?/, "$1：");
+            if(!/^(通过|退回)[：:]\s*\S/.test(text))throw Error("审查结论不明");
+            if(s.name==="复审"&&text.startsWith("退回")){
+              if(j.steps.filter(x=>x.name==="修订").length>=3){
+                s.feedback=text.slice(0,600);throw Error("复审未通过");
+              }
+              const lead=j.roster[j.manager],reviewer=j.roster[id];
+              const escalate=!j.autoTeam&&lead&&j.manager!==id&&j.manager!==writer&&
+                (lead.provider!==reviewer.provider||lead.model!==reviewer.model);
+              const editor=escalate?j.manager:j.steps.find(x=>x.name==="执行").id;
+              if(editor===id)throw Error("复审未通过");
+              j.steps.splice(j.steps.indexOf(s)+1,0,{name:"修订",id:editor},{name:"复审",id});
+              if(escalate)log(j,"复审退回 · 调度员接手修订，保留原审查人");
+            }else room.rework(j,s,text);
+          }
           else if (j.thread && s.name === "复审" && /^退回[：:]/.test(text))
             throw Error("复审未通过");
           else if (j.thread) room.rework(j, s, text);
@@ -809,6 +844,7 @@ function engine(db, invoke, now = Date.now, notify = () => {}) {
           return;
         } catch (e) {
           if (ctrl.signal.aborted) return;
+          if(/^(成员权限不足|成员不存在|权限已关闭)/.test(e.message)){j.status="暂停";log(j,e.message);return}
           const again = transient.test(e.message);
           if (again && !s.museTag) {
             const h = db.guard?.mark(m, now(), e.message, e.retryMs);

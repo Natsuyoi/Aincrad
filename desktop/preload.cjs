@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const methods = [
-  "organize",
+  "deleteArchived","planMember",
+
+  "recruit", "organize",
   "dispatch",
   "flows",
   "startFlow",
@@ -44,3 +46,5 @@ contextBridge.exposeInMainWorld("phase", {
     return () => ipcRenderer.removeListener("desk:stage", cb);
   },
 });
+
+contextBridge.exposeInMainWorld("petEnabled",process.argv.includes("--aincrad-pet"));

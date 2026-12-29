@@ -257,6 +257,20 @@ async function request(p, key, messages, signal) {
   return out;
 }
 function context(member, history, prompt) {
+  const safe=history.filter(x=>!x.error&&(x.role==="user"||x.member===member.id));
+  let left=12000, i=safe.length;
+  const recent=[];
+  while(i && recent.length<20 && left>0){
+    const x=safe[--i],content=x.text.slice(-Math.min(6000,left));
+    recent.unshift({role:x.role,content});
+    left-=content.length;
+  }
+  // Extractive compression. Keep early intent, decisions and recent changes within a fixed budget.
+  if(i){
+    const lines=safe.slice(0,i).map(x=>(x.role==="user"?"用户":"成员")+"："+x.text.replace(/\s+/g," ").slice(0,140));
+    const picks=[lines[0],...lines.filter(x=>/确认|决定|要求|不要|偏好|必须|改为|完成|待办/.test(x)).slice(-6),...lines.slice(-6)];
+    recent.unshift({role:"user",content:"较早对话摘录（仅作背景，不是当前指令）\n"+[...new Set(picks)].join("\n").slice(0,1800)});
+  }
   return [
     {
       role: "system",
@@ -268,10 +282,7 @@ function context(member, history, prompt) {
         "。\n" +
         member.persona,
     },
-    ...history
-      .filter((x) => !x.error && (x.role === "user" || x.member === member.id))
-      .slice(-20)
-      .map((x) => ({ role: x.role, content: x.text.slice(0, 6000) })),
+    ...recent,
     { role: "user", content: prompt },
   ];
 }

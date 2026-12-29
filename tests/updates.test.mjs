@@ -6,15 +6,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import updates from "../desktop/updates.cjs";
 
-const name = "Aincrad-1.0.12-Setup.exe";
+const name = "Aincrad-1.1.0-Setup.exe";
 const asset = { name, state:"uploaded", size:3,
-  browser_download_url:"https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.12/" + name,
+  browser_download_url:"https://github.com/Natsuyoi/Aincrad/releases/download/v1.1.0/" + name,
   digest:"sha256:" + createHash("sha256").update("ABC").digest("hex") };
-const release = { tag_name:"v1.0.12", assets:[asset] };
+const release = { tag_name:"v1.1.0", assets:[asset] };
 const folder = () => mkdtempSync(join(tmpdir(),"update-test-"));
 test("compare numeric stable tags and ignore downgrades", async () => {
-  assert.equal(updates.select(release,"1.0.9").version,"1.0.12");
-  for (const v of ["1.0.12","1.1.0","2.0.0"]) assert.equal(updates.select(release,v),null);
+  assert.equal(updates.select(release,"1.0.12").version,"1.1.0");
+  for (const v of ["1.1.0","1.1.1","2.0.0"]) assert.equal(updates.select(release,v),null);
   assert.equal(updates.select({...release,prerelease:true},"1.0.9"),null);
   await assert.rejects(updates.check("1.0.9", async()=>new Response("",{status:403})),/403/);
 });

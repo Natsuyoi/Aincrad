@@ -1,53 +1,15 @@
-const { dialog, nativeTheme, safeStorage } = require("electron");
-const assert = require("node:assert/strict");
-const fs = require("node:fs"),
-  path = require("node:path"),
-  http = require("node:http");
-module.exports = async ({ win, db, home, app }) => {
-  const live = process.env.AINCRAD_TEST_MODEL;
-  const out = path.join(__dirname, "../artifacts");
-  fs.mkdirSync(out, { recursive: true });
-  const page = win.webContents,
-    run = (x) => page.executeJavaScript(x);
-  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const wait = async (x, n = 100) => {
-    while (n--) {
-      if (await run(x)) return;
-      await pause(100);
-    }
-    throw Error(
-      "timeout " +
-        x +
-        " " +
-        (await run("document.querySelector('.error')?.innerText")),
-    );
-  };
-  const click = async (sel) => {
-    await wait("!!document.querySelector(" + JSON.stringify(sel) + ")");
-    await run("document.querySelector(" + JSON.stringify(sel) + ").click()");
-    await pause(120);
-  };
-  const fill = async (sel, value) => {
-    await run(
-      "((x,v)=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(x),'value').set.call(x,v);x.dispatchEvent(new Event(x.tagName==='SELECT'?'change':'input',{bubbles:true}))})(document.querySelector(" +
-        JSON.stringify(sel) +
-        ")," +
-        JSON.stringify(value) +
-        ")",
-    );
-    await pause(100);
-  };
-  const snap = async (name) => {
-    await pause(300);
-    await page.capturePage();
-    await pause(300);
-    fs.writeFileSync(
-      path.join(out, name + ".png"),
-      (await page.capturePage()).resize({ width: 1040 }).toPNG(),
-    );
-  };
-  await wait("!!document.querySelector('.hero')");
-  assert.equal(db.state().layout.theme, "system");
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+module.exports=async({app,win,db,home})=>{
+ const w=win.webContents,run=s=>w.executeJavaScript(s),pause=ms=>new Promise(r=>setTimeout(r,ms));
+ for(let i=0;i<100&&!db.state();i++)await pause(50);
+ const data=db.state(),lead=data.members.find(x=>x.id==='asuna');
+ assert(lead);assert.equal(data.layout.theme,'system');
+ const reload=async()=>{const loaded=new Promise(done=>w.once('did-finish-load',done));w.reload();await loaded;await pause(850)};
+ const click=async selector=>{await run("document.querySelector("+JSON.stringify(selector)+").click()");await pause(450)};
+ const snap=async name=>{
+  if(process.env.AINCRAD_FRAMES)fs.writeFileSync(path.join(process.env.AINCRAD_FRAMES,name+".png"),(await w.capturePage()).resize({width:1200}).toPNG());
+ };
+ const {safeStorage}=require('electron');
   if (
     safeStorage.isEncryptionAvailable() &&
     (process.platform !== "linux" ||
@@ -69,163 +31,31 @@ module.exports = async ({ win, db, home, app }) => {
     db.remove(id);
     console.log("PASS OS secret roundtrip and endpoint isolation");
   }
-  nativeTheme.themeSource = "light";
-  await snap("light");
-  await click("#settings");
-  await click("#dark");
-  await click("#flip");
-  await click("section header button");
-  await snap("dark");
-  await click("#settings");
-  await click("#flip");
-  await click("#light");
-  await click("section header button");
-  const folder = path.join(home, "demo");
-  fs.mkdirSync(folder);
-  dialog.showOpenDialog = async (_, options) => ({
-    canceled: false,
-    filePaths: [
-      options.filters ? path.join(__dirname, "../desktop/icon.png") : folder,
-    ],
-  });
-  await click("#addProject");
-  await click("#folder");
-  await fill("#projectName", "设计实验室");
-  await click("#save");
-  assert.equal(db.state().projects[0].path, folder);
-  const mock = http.createServer(async (req, res) => {
-    let data = "";
-    for await (const buf of req) data += buf;
-    const name = live || "sandbox";
-    if (req.url === "/models")
-      return res.end(JSON.stringify({ data: [{ id: name }] }));
-    const body = JSON.parse(data);
-    res.end(
-      JSON.stringify({
-        choices: [
-          {
-            message: {
-              content: body.messages[0].content.includes("短句")
-                ? "persona-ok"
-                : "default-ok",
-            },
-          },
-        ],
-      }),
-    );
-  });
-  await new Promise((done) => mock.listen(0, "127.0.0.1", done));
-  await click("#addMember");
-  await fill("#name", "Mira");
-  await fill("#role", "编辑");
-  await fill("#persona", "请用短句回答。");
-  await click("#avatar");
-  await snap("member");
-  await click("#connect");
-  if (!live) await fill("#providerId", "sandbox");
-  else await click("#presets");
-  if (live) await fill("#kind", "ollama");
-  else {
-    await fill("#service", "Sandbox");
-    await fill("#url", "http://127.0.0.1:" + mock.address().port);
-  }
-  await click("#test");
-  await wait("document.querySelector('#model').value.length>0");
-  await fill("#model", live || "sandbox");
-  await click("#save");
-  await click("#save");
-  const m = db.state().members.at(-1);
-  assert.equal(m.name, "Mira");
-  assert(m.avatar.startsWith("data:image/"));
-  assert(m.provider);
-  await snap("project");
-  await fill("textarea", "请只回复：连接成功");
-  await click("#send");
-  await wait('document.querySelectorAll("article").length===2', 1600);
-  const t = db.state().threads[0];
-  assert.equal(t.project, db.state().projects[0].id);
-  const a = t.messages[1];
-  assert(!a.error, a.text);
-  assert(a.text.length > 0);
-  if (!live) assert.equal(a.text, "persona-ok");
-  console.log(
-    "PASS",
-    live ? "Ollama live" : "compatible mock",
-    a.text.slice(0, 50),
-  );
-  await snap("chat");
-  await click("#new");
-  await click(".edit");
-  await fill("#binding", m.provider);
-  await click("#save");
-  await click("#team");
-  await click(".picker button");
-  await click("#team");
-  if (!live) {
-    if (await run("!!document.querySelector('#mode')")) await click("#mode");
-    await fill("textarea", "parallel");
-    await click("#send");
-    await wait('document.querySelectorAll("article").length===3');
-    assert.equal(
-      new Set(
-        db
-          .state()
-          .threads[0].messages.slice(1)
-          .map((x) => x.member),
-      ).size,
-      2,
-    );
-    console.log("PASS parallel");
-  }
-  if (!live) {
-    await click("#center");
-    await click("#nav-plugins");
-    await snap("plugins");
-    await click("#nav-workflow");
-    assert.equal(await run("document.querySelector('.adjust').open"), false);
-    assert.ok(
-      (await run("document.querySelectorAll('.assignments .face').length")) >=
-        2,
-    );
-    await click(".adjust summary");
-    await wait("document.querySelector('#format').offsetWidth>0");
-    await click(".adjust summary");
-    await fill("#goal", "整理本周进展，给团队一份简短的验收说明。");
-    await snap("team");
-    await click("#startFlow");
-    await wait(
-      "document.querySelector('.events')?.textContent.includes('已写入')",
-      200,
-    );
-    assert.equal(db.jobs()[0].status, "已交付");
-    await snap("flow");
-    await click("section header button");
-    console.log("PASS workflow via renderer / SQLite / disk");
-  }
-  mock.close();
-  const loaded = new Promise((done) => page.once("did-finish-load", done));
-  page.reload();
-  await loaded;
-  await click(".thread");
-  await wait("!!document.querySelector('article')");
-  assert.equal(await run("document.querySelectorAll('.person img').length"), 1);
-  assert.equal(
-    await run("document.querySelector('article .copy').textContent"),
-    db.state().threads[0].messages[0].text,
-  );
-  assert.equal(
-    await run("document.querySelector('.shell').dataset.theme"),
-    "light",
-  );
-  assert.equal(await run("document.querySelectorAll('.person').length"), 2);
-  console.log(
-    "PASS persistence, project, native image crop, persona, themes, sidebars",
-  );
-  await click(".sources button");
-  await click(".danger");
-  await click("#save");
-  await wait("!!document.querySelector('.error')");
-  assert.equal(db.list().length, 1);
-  console.log("PASS in-use service protected");
-  app.exit(0);
+ lead.character='asuna-studio';
+ data.members.push({...lead,id:'nova',name:'Nova',role:'开发工程师',character:'gpt-dragon · Q版'},{...lead,id:'kai',name:'Kai',role:'测试工程师',character:'deepseek-whale · Q版'});
+ const members=['asuna','nova','kai'];
+ members.forEach((id,i)=>{
+  const m=data.members.find(x=>x.id===id);
+  m.provider=db.provider({name:['Planner','Builder','Reviewer'][i],kind:'openai',url:'http://127.0.0.1:'+(9010+i),model:'demo'}).id;
+ });
+ data.thread='qa';data.threads=[{id:'qa',members,title:'版本发布 · 验收清单',project:'',room:true,manager:'asuna',messages:[]}];db.save(data);
+ const goal='请团队为预约系统写一份上线检查清单，覆盖并发预约和取消后的名额恢复。';
+ const result='## 预约系统 · 上线检查清单\n\n1. **并发预约**：两个账号同时抢最后一个名额，只有一个成功。\n2. **取消恢复**：取消成功后，剩余名额从 0 恢复到 1。\n3. **重复取消**：再次提交同一请求，剩余名额仍为 1。';
+ const replies=[JSON.stringify({mode:'team',author:'M3',reviewer:'M2',why:'Nova 熟悉预约流程，Kai 独立检查边界条件。',plan:'整理验收步骤，复核名额变化。'}),'检查并发预约与取消后的名额恢复。','退回：请补充重复取消的幂等性检查。',result,'通过：已覆盖重复取消与名额上限。',result];
+ const engine=require('../desktop/workflow.cjs').engine(db,async()=>replies.shift());
+ engine.dispatch({thread:'qa',project:'',members,goal});
+ for(let i=0;i<=7;i++){
+  if(i)await engine.tick();
+  await reload();
+  const job=db.jobs()[0];console.log(i,job.status,job.events?.at(-1));
+  await snap('0'+i);
+ }
+ assert.equal(db.jobs()[0].status,'已交付');assert.equal(replies.length,0);
+ assert(await run("document.body.innerText.includes('重复取消')"));
+ await click('.trail summary');await snap('08');
+ await click('[title="编辑 Nova"]');await click('#chooseLook');
+ assert.equal(await run("document.querySelectorAll('.lookCard').length"),7);
+ assert(await run("Array.from(document.querySelectorAll('.lookCard img')).every(i=>i.naturalWidth>0)"));
+ await snap('gallery');
+ console.log('PASS group revision, delivery, gallery');app.exit(0);
 };

@@ -58,7 +58,7 @@ function setup(t, answer) {
     db,
     async (p, k, m) => {
       seen.push(p.model);
-      return seen.length === 1 ? answer : "step" + seen.length;
+      return seen.length === 1 ? answer : seen.length===3 ? "通过：验收符合要求" : "step" + seen.length;
     },
     Date.now,
     (x) => phases.push(x),
@@ -98,6 +98,16 @@ test("self-review or invalid dispatch cannot bypass fallback", async (t) => {
   for (let i = 0; i < 5; i++) await e.tick();
   assert.equal(db.jobs()[0].route, "rules");
   assert.deepEqual(seen, ["a", "b", "e", "a"]);
+});
+test("ambiguous review does not deliver",async t=>{
+ const {db,cfg}=setup(t,"");
+ const e=engine(db,async()=>"ok");
+ e.dispatch(cfg);
+ for(let i=0;i<6;i++)await e.tick();
+ const job=db.jobs()[0];
+ assert.notEqual(job.status,"已交付");
+ assert(!job.output);
+ assert(job.events.some(x=>x.event.includes("审查结论不明")));
 });
 test("unknown members and failed message write leave no orphan task", (t) => {
   const { db, cfg, e } = setup(t, "");
@@ -161,7 +171,7 @@ test("multi-role collaboration, reject, revise and re-review", async (t) => {
     if (calls.length === 3) assert.match(m.at(-1).content, /评估实现/);
     if (calls.length === 4) return "退回：补充限制";
     if (calls.length === 5) assert.match(m.at(-1).content, /补充限制/);
-    return "ok";
+    return calls.length===6 ? "通过：修订符合要求" : "ok";
   });
   e.dispatch(cfg);
   for (let i = 0; i < 9; i++) await e.tick();

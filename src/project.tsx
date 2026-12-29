@@ -11,6 +11,7 @@ export function ProjectTools({
   job: string;
   close: () => void;
 }) {
+  const [host,H]=useState(false);
   const [tab, T] = useState(job ? 2 : 0),
     [names, N] = useState<string[]>([]),
     [file, F] = useState(""),
@@ -186,15 +187,16 @@ export function ProjectTools({
                   : "支持 Git 查询、Node 测试和脚本运行"}
             </pre>
             {tab === 1 && (
+              <><label className="localMode"><input disabled={busy} type="checkbox" checked={host} onChange={e=>{H(e.target.checked);K("");O("")}}/>本机 PowerShell · 每条命令需确认</label>
               <form
                 className="toolrow"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  act("terminal", cmd);
+                  if(cmd.trim())act(host?"host":"terminal",cmd);
                 }}
               >
                 <input
-                  value={cmd}
+                  placeholder={host?"在当前项目目录运行本机命令":"输入项目命令"} value={cmd}
                   onChange={(e) => K(e.target.value)}
                   aria-label="命令"
                 />
@@ -202,7 +204,7 @@ export function ProjectTools({
                   <Play />
                   运行
                 </button>
-              </form>
+              </form></>
             )}
           </>
         )}

@@ -14,7 +14,7 @@ import type { Doc, Provider, Flow } from "./domain";
 import "./center.css";
 const desk = window.desk;
 export const protocols: Record<string, [string, string, string, string]> = {
-  openai: ["OpenAI 兼容", "", "", "Chat Completions · 支持自定义地址"],
+  openai: ["OpenAI", "https://api.openai.com/v1", "", "Chat Completions"],
   ollama: ["Ollama", "http://127.0.0.1:11434", "", "本地模型 · 无需云账号"],
   anthropic: ["Anthropic", "https://api.anthropic.com/v1", "", "Messages API"],
   gemini: [

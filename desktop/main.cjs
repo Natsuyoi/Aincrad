@@ -13,7 +13,7 @@ const fs = require("node:fs"),
 const { pathToFileURL } = require("node:url");
 const { request, context } = require("./providers.cjs");
 const smoke = !app.isPackaged && process.argv.includes("--smoke");
-app.setName("Aincrad 1.0.12");
+app.setName("Aincrad 1.1.0");
 const home = smoke
   ? process.env.AINCRAD_TEST_HOME ||
     fs.mkdtempSync(path.join(os.tmpdir(), "aincrad-check-"))
@@ -45,7 +45,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
         approved,
       );
       const router = null;
-      const agent = router?.run || invoke;
+      const agent = require("./quota.cjs").route(db,router?.run || invoke);
       const engine = require("./workflow.cjs").engine(
         db,
         agent,
@@ -55,7 +55,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
             win.webContents.send("desk:stage", notice);
         },
       );
-      const timer = setInterval(
+      const timer = smoke ? null : setInterval(
         () =>
           engine
             .tick()
@@ -64,6 +64,8 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       );
       app.on("before-quit", () => clearInterval(timer));
       const methods = {
+        deleteArchived:id=>require("./operations.cjs").removeArchive(db,id),
+        planMember: (args) => require("./access.cjs").plan(db,agent,args),
         safety: async ({ op, key, value }) => {
           const guard = db.guard;
           let note = "";
@@ -143,6 +145,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
             folder = db.state().projects.find((x) => x.id === id)?.path;
           if (!folder) throw Error("未选择项目");
           db.guard.allow("read");
+          if (op==="host")return require("./operations.cjs").host(db,id,arg,opts=>dialog.showMessageBox(win,opts));
           if (op === "terminal") db.guard.allow("run");
           if (op === "write") db.guard.allow("write");
           if (op === "receipt") {
@@ -342,19 +345,25 @@ if (!smoke && !app.requestSingleInstanceLock()) {
         stop: (id) => {
           jobs.get(id)?.abort();
         },
-        ask: async ({ id, member, thread, text, recruit }) => {
+        recruit: (args) => require("./studio.cjs").recruit(db,agent,args),
+        ask: async ({ id, member, thread, text, recruit, retryAt }) => {
           const state = db.state(),
             m = state.members.find((x) => x.id === member);
-          if (!m?.provider || !text.trim() || text.length > 12000)
+          if (!m || (!m.provider && member!=="asuna") || !text.trim() || text.length > 12000)
             throw Error("请先给成员绑定服务并输入消息");
           const t = state.threads.find((x) => x.id === thread);
           if (!t || !t.members.includes(member) || jobs.has(id))
             throw Error("会话无效");
-          if (
-            t.messages.at(-1)?.role !== "user" ||
-            t.messages.at(-1)?.text !== text
-          )
+          const pos=retryAt??(t.messages.length-1);
+          if (!Number.isInteger(pos)||pos<(t.contextStart||0)||t.messages[pos]?.role!=="user"||t.messages[pos].text!==text)
             throw Error("消息状态变化，请重试");
+          const pet=require("./shared-pet.cjs");
+          if(pet.isPet(t,member)){
+            const controller=new AbortController();
+            jobs.set(id,controller);
+            try{return await pet.chat(text,controller.signal,m.persona)}
+            finally{jobs.delete(id)}
+          }
           const { p, key } = db.get(m.provider);
           if (m.routed)
             require("./routes.cjs").validate(db, {
@@ -369,7 +378,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
           const scope = privateChat ? "person" : "project",
             owner = privateChat ? member : t.project;
           const enriched = db.memory.inject(scope, owner, text, text);
-          db.memory.capture(
+          if(retryAt==null)db.memory.capture(
             scope,
             owner,
             text,
@@ -389,7 +398,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
                 m,
                 text,
                 enriched,
-                t.messages.slice(t.contextStart || 0, -1),
+                t.messages.slice(t.contextStart || 0, pos),
                 c.signal,
               );
             if (privateChat && m.autoPick && !recruit) {
@@ -478,6 +487,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
         autoHideMenuBar: true,
         icon: path.join(__dirname, "icon.png"),
         webPreferences: {
+          additionalArguments: process.env.ASUNA_PET_BRIDGE_TOKEN_FILE ? ["--aincrad-pet"] : [],
           offscreen: smoke,
           backgroundThrottling: !smoke,
           preload: path.join(__dirname, "preload.cjs"),

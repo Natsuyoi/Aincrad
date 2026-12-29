@@ -127,6 +127,7 @@ function create(file, crypto, approved = new Set()) {
         throw e;
       }
     },
+    deleteFlow:id=>db.prepare("DELETE FROM flows WHERE id=?").run(id),
     jobs: () =>
       db
         .prepare("SELECT doc FROM flows ORDER BY rowid DESC")

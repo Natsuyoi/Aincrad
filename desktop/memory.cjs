@@ -197,8 +197,9 @@ function createMemory(db, state) {
     return manage({ scope: "project", owner });
   }
   function purge(doc) {
+    require("./studio.cjs").transfer(db,state(),doc);
     for (const [s, list] of [
-      ["person", doc.members],
+      ["person", [...doc.members,...(doc.vault||[])]],
       ["project", doc.projects],
     ]) {
       for (const table of ["notes", "note_flags"])

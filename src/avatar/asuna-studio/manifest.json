@@ -1,0 +1,12 @@
+{
+  "id": "asuna-studio",
+  "poster": "avatar/asuna-studio/poster.webp",
+  "states": {
+    "idle": "avatar/asuna-studio/idle.mp4",
+    "working": "avatar/asuna-studio/working.mp4",
+    "making_something": "avatar/asuna-studio/making_something.mp4",
+    "waiting_for_subagents": "avatar/asuna-studio/waiting_for_subagents.mp4",
+    "milestone_level_up": "avatar/asuna-studio/milestone_level_up.mp4",
+    "connecting": "avatar/asuna-studio/connecting.mp4"
+  }
+}

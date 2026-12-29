@@ -1,12 +1,28 @@
-# Aincrad · 多智能体协作工作台
+# Aincrad · AI 多智能体协作工作台
 
-**在工作群里提一次需求，让 AI 分工、审查、返工，最后交付一份能检查的成果。**
+**一句需求，多个 AI 分工。你看最终成果，也能追溯每一次修改。**
 
-Aincrad 是一款 Windows 桌面应用。你选定项目和可用的模型，助理 Asuna 负责派单、传递上下文和汇总结果。你可以直接看交付，也可以展开记录，查看谁做了什么、哪里被退回、最后通过了哪些测试。
+Aincrad 是一款 Windows 桌面应用。助理 Asuna 根据任务挑选成员，把执行和审查交给不同角色。审查发现遗漏，就带着意见退回修改；交付后，展开协作记录即可查看全过程。
 
-[下载 Windows 版](https://github.com/Natsuyoi/Aincrad/releases/latest) · [安装与校验](INSTALL.md) · [运行示例](examples/seatflow/README.md) · [技术实现](#engineering)
+[下载 Windows x64 · v1.1.0](https://github.com/Natsuyoi/Aincrad/releases/tag/v1.1.0)　·　[安装与升级](INSTALL.md)　·　[技术架构](docs/architecture.md)　·　[代码案例](examples/seatflow/README.md)
 
-## 33 秒看一次跨模型修复
+## 如果用户连续点了两次取消，名额会加两次吗？
+
+用户只提出“检查并发预约和取消恢复”。Nova 写初稿，Kai 指出还缺重复取消的检查。修订后，Asuna 交付三条可验收的操作和预期。
+
+![工作群从派单到退回、修订、复审和交付](docs/team-review.gif)
+
+*新版界面演示 · 18 秒。实际运行桌面端和工作流，模型回复使用固定测试数据，便于[复现](tests/smoke.cjs)。下方另附真实跨模型开发案例。*
+
+[查看交付界面](docs/flow.png) · [展开协作记录](docs/review.png) · [查看动态形象库](docs/team.png)
+
+## v1.1.0 有什么新变化
+
+- **团队更容易搭建**：按岗位招募，编辑 Markdown 人设，按成员分配权限，归档和继承记忆。
+- **交付更容易检查**：聊天分色，长记录可折叠。审查结论含糊时不直接交付，支持失败重试和 Tab 采纳下一步建议。
+- **成员状态看得见**：Asuna 可切换经典与工坊形象，另有 7 款动态成员形象。工作群跟随发言和任务状态切换展示。
+
+## 真实案例 · 33 秒看懂一次跨模型修复（早期版本）
 
 > 活动只有两个名额，重复报名却挤占了名额。请修好报名和候补逻辑，补上回归测试。
 
@@ -58,14 +74,13 @@ node --test
 <details>
 <summary>工程验证与源码运行</summary>
 
-在 Windows、Node.js 22.22.0 下，仓库的 83 项 Node.js 测试和 SeatFlow 的 11 项示例测试分别通过。覆盖[派单与需求变更](tests/group.test.mjs)、[限流恢复](tests/flow.test.mjs)、[记忆隔离](tests/memory.test.mjs)和[浏览器验收](tests/web.test.mjs)。测试数量不代表模型准确率。
+在 Windows、Node.js 22.22.0 下，仓库的 84 项 Node.js 测试和 SeatFlow 的 11 项示例测试分别通过。覆盖[派单与需求变更](tests/group.test.mjs)、[限流恢复](tests/flow.test.mjs)、[记忆隔离](tests/memory.test.mjs)和[浏览器验收](tests/web.test.mjs)。测试数量不代表模型准确率。
 
 在仓库根目录安装依赖并启动：
 
 ~~~powershell
 npm ci
 npm test
-node --test tests/updates.test.mjs
 npm start
 ~~~
 

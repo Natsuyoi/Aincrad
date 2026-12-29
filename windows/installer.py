@@ -3,8 +3,8 @@ from pathlib import Path
 import os, subprocess, zipfile, tempfile, hashlib, struct
 root=Path(__file__).resolve().parents[1]
 release=root/'release'
-build=release/'Aincrad-1.0.12-x64'
-output=release/'Aincrad-1.0.12-Setup.exe'
+build=release/'Aincrad-1.1.0-x64'
+output=release/'Aincrad-1.1.0-Setup.exe'
 assert (build/'Aincrad.exe').exists()
 csc=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 common=['/nologo','/target:winexe','/codepage:65001','/platform:x64','/win32icon:'+str(root/'desktop/Aincrad.ico'),'/reference:System.Windows.Forms.dll','/reference:Microsoft.CSharp.dll',str(root/'windows/Maintenance.cs')]

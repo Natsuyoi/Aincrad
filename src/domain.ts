@@ -1,5 +1,9 @@
 export type Project = { id: string; name: string; path: string };
 export type Member = {
+  access?:{mode:"inherit"|"manual"|"delegated";read:boolean;write:boolean;run:boolean;plugins:boolean};
+  character?: string;
+  previousAvatar?: string;
+  inherit?: string;
   autoRole?: string;
   autoPick?: boolean;
   routed?: boolean;
@@ -32,6 +36,8 @@ export type Msg = {
   member: string;
   name: string;
   text: string;
+  at?: number;
+  replyTo?: number;
   flow?: string;
   hires?: import("./assistant").Hire[];
   joined?: string[];
@@ -68,6 +74,8 @@ export type Layout = {
   theme: string;
 };
 export type Doc = {
+  self?: Member;
+  vault?: {id:string;name:string;role:string}[];
   collapsed?: Record<string, boolean>;
   quiet?: boolean;
   personal?: { codex: string; dsh: string; local: string; api: string };
@@ -79,6 +87,7 @@ export type Doc = {
   thread: string;
 };
 export type Flow = {
+  activeMember?:string;
   via?: Record<string, string>;
   autoTeam?: boolean;
   summary?: string;
@@ -101,6 +110,7 @@ export type Flow = {
   next?: number;
   people: Record<string, string>;
   steps: {
+    at?:number;
     actual?: string;
     name: string;
     id: string;
@@ -188,7 +198,12 @@ export type Bridge = {
   models(p: Provider): Promise<string[]>;
   provider(p: Provider): Promise<{ id: string; list: Provider[] }>;
   remove(id: string): Promise<Provider[]>;
+  planMember(x:{id:string;action:"persona"|"access";instruction:string}):Promise<Pick<Member,"access">|Pick<Member,"persona"> & {access?:never}>;
+  deleteArchived(id:string):Promise<Doc>;
+  petPersona():Promise<string>;
+  recruit(x:{role:string;service:string}):Promise<{name:string;persona:string;provider:string}>;
   ask(x: {
+    retryAt?: number;
     recruit?: boolean;
     id: string;
     member: string;

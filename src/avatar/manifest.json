@@ -1,0 +1,113 @@
+{
+  "base": "avatar/muse-previous/idle.webp",
+  "states": {
+    "idle": {
+      "label": "待机",
+      "video": "avatar/muse-previous/idle.mp4",
+      "poster": "avatar/muse-previous/idle.webp"
+    },
+    "connecting": {
+      "label": "连接中",
+      "video": "avatar/muse-previous/connecting.mp4",
+      "poster": "avatar/muse-previous/connecting.webp"
+    },
+    "working": {
+      "label": "工作中",
+      "video": "avatar/muse-previous/working.mp4",
+      "poster": "avatar/muse-previous/working.webp"
+    },
+    "waiting": {
+      "label": "等待中",
+      "video": "avatar/muse-previous/waiting.mp4",
+      "poster": "avatar/muse-previous/waiting.webp"
+    },
+    "done": {
+      "label": "完成",
+      "video": "avatar/muse-previous/done.mp4",
+      "poster": "avatar/muse-previous/done.webp"
+    }
+  },
+  "characters": [
+    {
+      "id": "gpt-dragon · Q版",
+      "name": "GPT 龙娘 · Q版",
+      "poster": "avatar/characters/gpt-dragon-chibi/poster.png",
+      "videos": {
+        "idle": "avatar/characters/gpt-dragon-chibi/idle.mp4",
+        "working": "avatar/characters/gpt-dragon-chibi/working.mp4",
+        "making_something": "avatar/characters/gpt-dragon-chibi/making_something.mp4",
+        "waiting": "avatar/characters/gpt-dragon-chibi/waiting_for_subagents.mp4",
+        "done": "avatar/characters/gpt-dragon-chibi/milestone_level_up.mp4",
+        "connecting": "avatar/characters/gpt-dragon-chibi/connecting.mp4"
+      }
+    },
+    {
+      "id": "claude-nun · Q版",
+      "name": "Claude 修女 · Q版",
+      "poster": "avatar/characters/claude-nun/base-chibi.webp",
+      "videos": {
+        "idle": "avatar/characters/claude-nun/idle.mp4",
+        "connecting": "avatar/characters/claude-nun/connecting.mp4",
+        "working": "avatar/characters/claude-nun/working.mp4",
+        "waiting": "avatar/characters/claude-nun/waiting.mp4",
+        "done": "avatar/characters/claude-nun/done.mp4"
+      }
+    },
+    {
+      "id": "claude-nun · 全身",
+      "name": "Claude 修女 · 全身",
+      "poster": "avatar/characters/claude-nun/base-full.png",
+      "videos": {
+        "idle": "avatar/characters/claude-nun/idle-full-v2.mp4",
+        "connecting": "avatar/characters/claude-nun/connecting-full-v2.mp4",
+        "working": "avatar/characters/claude-nun/working-full-v2.mp4",
+        "waiting": "avatar/characters/claude-nun/waiting-full-v2.mp4",
+        "done": "avatar/characters/claude-nun/done-full-v2.mp4"
+      }
+    },
+    {
+      "id": "deepseek-whale · Q版",
+      "name": "DeepSeek 大肥鱼 · Q版",
+      "poster": "avatar/characters/deepseek-whale/base-chibi.webp",
+      "videos": {
+        "idle": "avatar/characters/deepseek-whale/idle.mp4",
+        "connecting": "avatar/characters/deepseek-whale/connecting.mp4",
+        "working": "avatar/characters/deepseek-whale/working.mp4",
+        "waiting": "avatar/characters/deepseek-whale/waiting.mp4",
+        "done": "avatar/characters/deepseek-whale/done.mp4"
+      }
+    },
+    {
+      "id": "gpt-dragon · 全身",
+      "name": "GPT 龙娘 · 全身",
+      "poster": "avatar/characters/gpt-dragon/base-full.png",
+      "videos": {
+        "idle": "avatar/characters/gpt-dragon/idle-full-v2.mp4",
+        "connecting": "avatar/characters/gpt-dragon/connecting-full-v2.mp4",
+        "working": "avatar/characters/gpt-dragon/working-full-v2.mp4",
+        "waiting": "avatar/characters/gpt-dragon/waiting-full-v2.mp4",
+        "done": "avatar/characters/gpt-dragon/done-full-v2.mp4"
+      }
+    },
+    {
+      "id": "gpt-dragon-alt",
+      "name": "GPT 龙娘 · 全身 Ⅰ",
+      "poster": "avatar/characters/gpt-dragon/base-full.png",
+      "videos": {
+        "idle": "avatar/characters/gpt-dragon/idle-full.mp4",
+        "connecting": "avatar/characters/gpt-dragon/connecting-full.mp4",
+        "working": "avatar/characters/gpt-dragon/working-full.mp4",
+        "waiting": "avatar/characters/gpt-dragon/waiting-full.mp4",
+        "done": "avatar/characters/gpt-dragon/done-full.mp4"
+      }
+    },
+    {
+      "id": "gemini-cat",
+      "name": "Gemini 猫娘",
+      "poster": "avatar/characters/gemini-cat/base-chibi.webp",
+      "videos": {
+        "idle": "avatar/characters/gemini-cat/idle.mp4"
+      }
+    }
+  ]
+}

@@ -1,3 +1,35 @@
+import {GroupStage,useTurns} from "./GroupStage";
+import {AssistantLooks,assistantPoster,Avatar,Gallery,lookFor,Crop,portrait,setAvatarState,TeamFace} from "./Avatar";
+let pending=0, working=0, waiting=0, failed=false;
+async function withPortrait<T>(request:()=>Promise<T>,making=false){
+  if(!pending++){
+    failed=false;
+    setAvatarState("connecting");
+    working=window.setTimeout(()=>setAvatarState(making?"making_something":"working"),350);
+    waiting=window.setTimeout(()=>setAvatarState("waiting"),making?5500:1750);
+  }
+  try{return await request()}
+  catch(e){failed=true;throw e}
+  finally{
+    if(!--pending){
+      clearTimeout(working);clearTimeout(waiting);
+      setAvatarState(failed?"idle":"done");
+    }
+  }
+}
+import { Copy, Reply, FileText, RefreshCw, ArchiveRestore, WandSparkles, PencilLine } from "lucide-react";
+import {legacyPersona} from "./assistant";
+import "./studio.css";
+const roles=["助理","开发工程师","测试与审查","产品与设计","研究与内容"];
+const catalog:Record<string,[string,string]>={
+  deepseek:["DeepSeek","https://api.deepseek.com"],
+  kimi:["Kimi","https://api.moonshot.cn/v1"],
+  openai:["OpenAI","https://api.openai.com/v1"]
+};
+function servicePreset(kind:string):Provider{
+  const entry=catalog[kind];
+  return entry?{...preset("openai"),name:entry[0],url:entry[1]}:preset(kind);
+}
 import { buildTeam, budgets, recommend, isJob, planFor } from "./guide";
 import { ProjectTools } from "./project";
 import { SquareTerminal } from "lucide-react";
@@ -43,7 +75,10 @@ import {
 } from "lucide-react";
 import "./theme.css";
 import "./rail.css";
+import "./conversation.css";
+import { Rich } from "./Rich";
 import { Rail } from "./rail";
+import { suggest } from "./suggest";
 import { useStage } from "./stage";
 import type {
   Flow,
@@ -252,7 +287,7 @@ const initial = (): Doc => ({
 function Face({ m }: { m?: Member }) {
   return (
     <span className="face" style={{ background: m?.color }}>
-      {m?.avatar ? <img src={m.avatar} /> : m?.name.slice(0, 1) || "我"}
+      {m?.id==="asuna"||lookFor(m?.character)||m?.avatar ? <img src={m?.id==="asuna"?assistantPoster(m.character):lookFor(m?.character)?.poster||m?.avatar} alt={m?.name}/> : m&&m.id!=="$self"?<TeamFace name={m.name} id={m.id}/>:m?.name.slice(0, 1) || "我"}
     </span>
   );
 }
@@ -274,9 +309,8 @@ function readable(text?: string) {
   } catch {}
   return text;
 }
-declare const __BRAND_ICON__: string;
 function Logo() {
-  return <img src={__BRAND_ICON__} width="31" height="31" alt="" style={{ flexShrink: 0 }} />;
+  return <img src="../desktop/icon.png" width="31" height="31" alt="" style={{ flexShrink: 0 }} />;
 }
 function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
   const [tools, openTools] = useState<string | null>(null);
@@ -303,7 +337,48 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
   const [pick, K] = useState(false),
     [fromMember, F] = useState(false);
   const feed = useRef<HTMLDivElement>(null),
-    input = useRef<HTMLTextAreaElement>(null);
+    input = useRef<HTMLTextAreaElement>(null),
+    composing = useRef(false);
+  const [shelf,shelfOpen]=useState(false);
+  const [crop,cropping]=useState(""),fileInput=useRef<HTMLInputElement>(null);
+  const [panel,tab]=useState("常规"),[preview,view]=useState(false),[writing,write]=useState(false);
+  const self=d.self||{...member(),id:"$self",name:"我",role:"CEO"};
+  const owner=m.id==="$self", lead=d.members.find(x=>x.id==="asuna");
+  const simple=!custom&&!["dsh","codex","muse","asuna","ollama"].includes(p.kind);
+  const serviceCode=Object.keys(catalog).find(k=>catalog[k][1]===p.url)||p.kind;
+  const [advanced,expand]=useState(false),[manual,customRole]=useState(false);
+  async function generate(role:string, fresh?:Provider){
+    if(!role.trim()||writing)return;
+    const services=ps.filter(x=>x.id===lead?.provider||x.shared||x.id===m.provider);
+    const chosen=fresh||services.find(x=>x.id===lead?.provider)||services.find(x=>x.id===m.provider)||services.find(x=>x.shared);
+    const next={...m,role,provider:chosen?.id||""};
+    M(next);E("");
+    if(!chosen){source(servicePreset("deepseek"),true);E("请先接入供助理编写人设的模型服务");return}
+    write(true);
+    try{
+      const result=await withPortrait(()=>api.recruit({role,service:chosen.id}),true);
+      M({...next,...result,model:""});
+      view(false);
+    }catch(e){fail(e)}finally{write(false)}
+  }
+  async function retry(index:number){
+    if(locked||!t)return;
+    const item=t.messages[index], actor=d.members.find(x=>x.id===item.member);
+    if(!actor||!t.members.includes(actor.id))return E("原成员已离开此会话");
+    if(!actor.provider&&actor.id!=="asuna")return edit(actor);
+    let pos=item.replyTo??(index-1);
+    while(pos>=0&&t.messages[pos].role!=="user")pos--;
+    if(pos<(t.contextStart||0))return E("参与者已变更，请重新发送需求");
+    const id=uid(), text=t.messages[pos].text;
+    B([id]);E("");
+    try{
+      const ask=()=>api.ask({id,member:actor.id,thread:t.id,text,retryAt:pos});
+      const content=await (t.room||t.members.length>1?track(t.id,actor.id,id,ask):withPortrait(ask));
+      const replacement={...item,error:false,text:content,at:Date.now(),replyTo:pos};
+      await save({threads:ref.current.threads.map(r=>r.id!==t.id?r:{...r,messages:item.error?r.messages.map((v,k)=>k===index?replacement:v):[...r.messages,replacement]})});
+      finish({thread:t.id,stage:"回复"});
+    }catch(e){fail(e)}finally{B([])}
+  }
   const l = d.layout,
     t = d.threads.find((x) => x.id === d.thread),
     project = d.projects.find((x) => x.id === d.project);
@@ -340,8 +415,16 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
     );
     jump(d.project, prior?.id || "", [id]);
   }
-
-  const { hint, finish, clear } = useStage(d.thread, d.quiet);
+  const { finish } = useStage(d.quiet);
+  const {turns,track}=useTurns();
+  const [erase,setErase]=useState(""),[erasing,busyErase]=useState(false);
+  useEffect(()=>{setErase("")},[panel,modal]);
+  async function deleteArchived(id:string){
+    if(locked||erasing||id!==erase)return;
+    busyErase(true);
+    try{const next=await api.deleteArchived(id);ref.current=next;set(next);setErase("");E("")}
+    catch(error){fail(error)}finally{busyErase(false)}
+  }
   const [flows, updateFlows] = useState<Flow[]>([]);
   const hasTasks = t?.messages.some((x) => x.flow);
   useEffect(() => {
@@ -355,7 +438,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
         const current = rows.filter((f) => f.thread === t?.id);
         updateFlows(current);
         if (current.some((f) => !["已交付", "已取消"].includes(f.status)))
-          timer = window.setTimeout(refresh, 1300);
+          timer = window.setTimeout(refresh, current.some(f=>["执行中","排队"].includes(f.status))?350:1800);
       } catch (e) {
         if (alive) {
           fail(e);
@@ -369,11 +452,14 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
       clearTimeout(timer);
     };
   }, [t?.id, t?.messages.length, hasTasks, center]);
-  const progress = flows
-    .map((f) => f.status + f.steps.filter((s) => s.text).length)
+  const progress = flows.filter(f=>f.thread===t?.id)
+    .map((f) => f.id + f.status + f.steps.filter((s) => s.text).length)
     .join();
   const locked = jobs.length > 0,
+    browsing = locked && turns.some(x=>jobs.includes(x.id)),
+    away = browsing && !turns.some(x=>jobs.includes(x.id)&&x.thread===t?.id),
     missing = team.find((x) => !ps.some((y) => y.id === x.provider));
+  const hint = !locked && !draft && !modal ? suggest(t,flows) : "";
   const follow =
     group &&
     t?.mission &&
@@ -399,19 +485,10 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
       leadService.kind,
     );
   const dynamic = !!canAuto;
-  const personal = !!d.personal && assistant?.provider === d.personal.codex;
-  const job =
-    !!follow ||
-    isJob(draft) ||
-    (!/^(?:请|帮我)?(?:记住|记下|记一下|还记得|聊聊|晚安|早安|你好)/.test(
-      draft.trim(),
-    ) &&
-      (/代码|编程|改动|项目|审查|设计|调度|派单|分工|开发|文档|整理|测试|推理|分析|排查|实现|方案|协作|修复|生成|写个|报表|研究|脚本|部署|检查|对比|计算|制作|构建|修改|翻译|工作群|markdown|git\b|debug|build|review|implement|write|create|deploy/i.test(
-        draft,
-      ) ||
-        draft.length > 160));
+  const privateAssistant = assistant?.id==="asuna" && !follow;
+  const personal=privateAssistant && !!(window as any).petEnabled;
   const autoRun =
-    canAuto && (auto ?? (personal ? job : dynamic || isJob(draft)));
+    canAuto && (personal ? auto===true : (auto ?? (dynamic || isJob(draft))));
   useEffect(() => setAuto(null), [d.thread]);
   function onboard() {
     source({
@@ -472,16 +549,21 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
     save({ layout: { ...ref.current.layout, ...x } });
   }
   function dialog(s = "") {
+    if(writing||erasing)return;
     if (s !== "source" && s !== "removeProvider") P(provider());
     E("");
     show(s);
     K(false);
   }
   function edit(a: Member) {
+    shelfOpen(false);customRole(false);
+    view(false);
     M(a);
     dialog("member");
   }
   function source(a: Provider, back = false) {
+    expand(false);
+    if(!a.id&&!a.url&&a.kind==="openai")a=servicePreset("deepseek");
     savedCustom.current = null;
     savedPreset.current = null;
     setCustom(a.custom ?? (a.kind === "openai" && !a.url && !a.id));
@@ -500,8 +582,8 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
     dialog("source");
   }
   function jump(project = "", thread = "", who?: string[]) {
-    if (locked) return;
-    toggle(false);
+    if (locked && !(browsing && thread)) return;
+    if(!locked)toggle(false);
     save({ project, thread });
     if (who) I(who);
     else if (t) I(team.map((x) => x.id));
@@ -545,7 +627,9 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
   }
   useEffect(() => {
     const el = feed.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el)return;
+    const id=requestAnimationFrame(()=>{if(el.isConnected)el.scrollTop=el.scrollHeight});
+    return ()=>cancelAnimationFrame(id);
   }, [t?.id, t?.messages.length, locked, progress]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -558,17 +642,73 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
+  const [ceiling,setCeiling]=useState<Record<string,boolean|string>>({});
+  useEffect(()=>{if(modal==="member")api.safety({op:"list"}).then(x=>setCeiling(x.policy)).catch(fail)},[modal]);
+  const privileges=[["read","读取项目"],["write","写入成果"],["run","终端与测试"],["plugins","外部扩展"]] as const;
+  const full={mode:"inherit" as const,read:true,write:true,run:true,plugins:true};
+  const caps=m.access&&m.access.mode!=="inherit"?m.access:full;
+  async function propose(target:Member,action:"persona"|"access",instruction:string,chat:boolean){
+    if(writing||locked)return;
+    if(action==="access"&&target.access?.mode==="manual"){E("权限已手动锁定，请在成员设置中切换为 Asuna 代管。");return}
+    write(true);E("");
+    const before=ref.current.thread;
+    try{
+      const request=instruction.replace(/^(?:Asuna|请|帮我|直接|，|,|\s)+/i,"").replace(/[。！ ]+$/,"");
+      const normalized=request.toLowerCase().replace(target.name.toLowerCase(),"@").replace(/\s/g,"");
+      const exact=action==="access"&&/^(?:撤销|收回)@的?(?:所有|全部)权限$/.test(normalized);
+      const op=normalized.match(/^(授予|撤销|收回|授权)@的?(读取项目|写入成果|终端与测试|外部扩展)(?:权限)?$/);
+      const key=privileges.find(([,v])=>v===op?.[2])?.[0];
+      const specific=op&&key?{...(target.access?.mode==="delegated"?target.access:full),mode:"delegated" as const,[key]:["授予","授权"].includes(op[1])}:null;
+      const delegated=!!specific||exact||/^按(?:职责|岗位)(?:为|给)?(?:@分配|分配@的?)权限$/.test(normalized);
+      const patch=specific?{access:specific}:exact?{access:{mode:"delegated" as const,read:false,write:false,run:false,plugins:false}}:await withPortrait(()=>api.planMember({id:target.id,action,instruction}),true);
+
+      const current=ref.current.members.find(z=>z.id===target.id);
+      if(before!==ref.current.thread||!current||current.role!==target.role||current.persona!==target.persona||JSON.stringify(current.access)!==JSON.stringify(target.access))throw Error("会话或成员已变化，未应用方案");
+      if(!chat){M({...target,...patch});return}
+      if(delegated&&action==="access"&&target.access?.mode==="delegated"&&patch.access){
+        const rights=patch.access;
+        const note=target.name+" 的权限已更新："+(privileges.filter(([k])=>rights[k]).map(([,v])=>v).join("、")||"仅对话")+"。工作台总开关仍生效。";
+        const row:Thread=t||{id:uid(),title:"团队管理",project:d.project,members:["asuna"],messages:[]};
+        const msgs:Msg[]=[{role:"user",name:"我",member:"",text:instruction,at:Date.now()},{role:"assistant",name:"Asuna",member:"asuna",text:note,at:Date.now()}];
+        const next={...ref.current,thread:row.id,members:ref.current.members.map(z=>z.id===target.id?{...z,access:rights}:z),threads:[{...row,messages:[...row.messages,...msgs]},...ref.current.threads.filter(z=>z.id!==row.id)]};
+        await api.save(next);ref.current=next;set(next);D(v=>v.trim()===instruction?"":v);
+      }else{
+        edit({...target,...patch});E("Asuna 已生成草案，核对后保存生效。");
+      }
+    }catch(e){fail(e)}finally{write(false)}
+  }
+  function manage(text:string){
+    if(!privateAssistant||t?.room||team.length!==1||!text||text.includes("\n>"))return false;
+    const action=/人设|角色设定/.test(text)?"persona":/权限|授权|授予|撤销|收回/.test(text)?"access":null;
+    if(!action||!/(修改|调整|改写|编辑|改为|改成|设置|分配|授予|撤销|管理|授权|收回|完善|重写)/.test(text))return false;
+    const matches=d.members.filter(z=>z.id!=="asuna"&&z.name.trim()&&text.toLowerCase().includes(z.name.trim().toLowerCase()));
+    if(!matches.length)return false;
+    if(matches.length!==1){E("请一次指定一位姓名唯一的成员。");return true}
+    const target=matches[0];
+    if(/[?？]|吗[。！ ]*$/.test(text)||/^(?:请)?(?:打开|编辑|修改)\s*.+的?人设(?:文件)?$/.test(text)){edit(target);return true}
+    if(action==="access"&&!/^(?:(?:Asuna|请|帮我|直接|给|为|将|把|，|,|\s)+)?(?:按职责|按岗位|分配|调整|管理|设置|授予|收回|撤销|授权)/i.test(text)){edit(target);return true}
+    if(action==="persona"){
+      const direct=text.match(/^(?:请|帮我|直接|把|将|\s)*(.+?)\s*的?人设(?:文件)?(?:改为|改成|设为)[：: ]*([\s\S]+)$/);
+      if(direct&&direct[1].trim().toLowerCase()===target.name.trim().toLowerCase()){
+        if(direct[2].length>6000){E("人设不能超过 6000 字");return true}
+        edit({...target,persona:direct[2]});E("已按原文填入，保存后生效。");return true
+      }
+    }
+    void propose(target,action,text,true);return true
+  }
+
+
   async function send() {
-    if (locked || !draft.trim()) return;
+    if (composing.current || locked || !draft.trim()) return;
+    if(writing||manage(draft.trim()))return;
     if (t?.room && team.length < 2) return E("请先补充工作群成员");
     if (!team.length) return E("请选择成员");
     const advice =
-      assistant && !follow && !hiring(draft.trim())
+      assistant && !personal && !follow && !hiring(draft.trim())
         ? apiAdvice(draft.trim(), leadService?.kind)
         : "";
-    if (missing && !advice)
+    if (missing && !advice && !personal)
       return assistant && !ps.length ? onboard() : edit(missing);
-    clear();
     const text = draft.trim(),
       row: Thread = t || {
         id: uid(),
@@ -587,9 +727,9 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
       const all = ref.current.threads,
         active = all.find((x) => x.id === row.id) || row;
       return save({
-        thread: row.id,
+        thread: msg.role==="user"?row.id:ref.current.thread,
         threads: [
-          { ...active, messages: [...active.messages, msg] },
+          { ...active, messages: [...active.messages, {...msg,at:Date.now()}] },
           ...all.filter((x) => x.id !== row.id),
         ],
       });
@@ -602,14 +742,15 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
         (dynamic || !hiring(text) || auto === true)
       ) {
         if (text.length > 4000) throw Error("协作需求最多 4000 字");
+        if(personal)setAuto(null);
         const before = ref.current;
         const mission = dynamic
-          ? await api.organize({
+          ? await withPortrait(()=>api.organize({
               member: assistant.id,
               goal: text,
               thread: row.id,
               id: runs[0].id,
-            })
+            }))
           : undefined;
         if (
           ref.current.thread !== before.thread ||
@@ -626,7 +767,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
             name: assistant.name,
             text: mission.answer,
           });
-          D("");
+          D(current=>current===draft?"":current);
           return;
         }
         const prior = ref.current;
@@ -675,7 +816,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
           };
           ref.current = next;
           set(next);
-          D("");
+          D(current=>current===draft?"":current);
           return;
         } catch (e) {
           await save(prior);
@@ -699,16 +840,17 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
         };
         ref.current = next;
         set(next);
-        D("");
+        D(current=>current===draft?"":current);
         return;
       }
       await append({ role: "user", member: "", name: "我", text });
-      D("");
+      D(current=>current===draft?"":current);
       await Promise.all(
         runs.map(async ({ x, id }) => {
           let content = "",
             error = false;
           try {
+            const ask=(request:()=>Promise<string>)=>row.room||row.members.length>1?track(row.id,x.id,id,request):withPortrait(request);
             const recruit = !personal && !!assistant && hiring(text);
             content =
               (advice &&
@@ -719,13 +861,13 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                   rec.why +
                   "\n" +
                   advice) ||
-              (await api.ask({
+              (await ask(()=>api.ask({
                 id,
                 member: x.id,
                 thread: row.id,
                 text,
                 recruit,
-              }));
+              })));
             if (recruit) {
               try {
                 const { hires, local } = design(
@@ -809,8 +951,13 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
       }
     } else if (modal === "member") {
       if (!m.name.trim()) return E("请填写成员名称");
+      if(owner){save({self:{...m,name:m.name.trim(),id:"$self",role:"CEO"}});dialog();return}
+      if(!m.role.trim())return E("请选择或填写职责");
+      if(!m.id&&!m.persona.trim())return E("请选择岗位生成或编写人设");
+      if(!m.id&&!m.provider)return E("请先为新成员选择模型服务");
       const x = { ...m, id: m.id || uid(), name: m.name.trim() };
       save({
+        vault:!m.id&&m.inherit?d.vault?.filter(v=>v.id!==m.inherit):d.vault,
         members: m.id
           ? d.members.map((y) => (y.id === x.id ? x : y))
           : [...d.members, x],
@@ -821,7 +968,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
   }
   const heading: Record<string, string> = {
     room: room.id ? "工作群设置" : "新建工作群",
-    member: m.id ? "编辑成员" : "新建成员",
+    member: owner?"我的资料":m.id?"编辑成员":"新建成员",
     project: proj.id ? "项目设置" : "添加项目",
     memory: "记忆与知识",
     settings: "工作台设置",
@@ -834,7 +981,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
     <aside className="left">
       <div className="brand">
         <Logo />
-        Aincrad <small>Personal</small>
+        Aincrad <small>Studio</small>
       </div>
       <button id="new" disabled={locked} onClick={() => jump(d.project)}>
         <Plus />
@@ -874,6 +1021,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
         d={d}
         query={query}
         locked={locked}
+        browsing={browsing}
         save={save}
         jump={jump}
         edit={(x) => {
@@ -892,8 +1040,12 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
       <div className="rail" onPointerDown={(e) => resize("left", e)} />
     </aside>
   );
+  const focus=!(modal==="member"&&!m.id)&&team.length===1&&team[0].id!=="asuna"&&team[0].character?team[0]:lead;
   const right = (
     <aside className="right">
+      {t&&(t.room||t.members.length>1)&&!(modal==="member"&&!m.id)?
+        <GroupStage key={t.id} thread={t} flows={flows} turns={turns} team={team} assistant={lead}/>:
+        <Avatar key={focus?.id} character={focus?.character} name={focus?.name}/>}
       <div className="heading">
         团队成员 · {d.members.length + 1}
         <button
@@ -906,12 +1058,9 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
         </button>
       </div>
       <div className="grow scroll">
-        <div className="humanRow">
-          <b>我</b>
-          <div>
-            我<small>CEO · 提出需求与验收</small>
-          </div>
-        </div>
+        <button className="row person ownerRow" disabled={locked} title="编辑我的资料" onClick={()=>edit(self)}>
+          <Face m={self}/><span>{self.name}<small>CEO · 提出需求与验收</small></span><PencilLine/>
+        </button>
         {d.members.map((x) => {
           const service = ps.find((y) => y.id === x.provider);
           return (
@@ -1002,6 +1151,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
         } as React.CSSProperties
       }
     >
+      {crop&&<Crop src={crop} close={avatar=>{if(avatar)M({...m,avatar,character:undefined});cropping("")}}/>}
       {tools !== null && project && (
         <ProjectTools
           id={project.id}
@@ -1096,7 +1246,6 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
         <div className="feed scroll" ref={feed}>
           {!t ? (
             <div className="hero">
-              <Logo />
               {assistant && !leadService ? (
                 <div className="welcome">
                   <h1>我是 {assistant.name}，你的助理</h1>
@@ -1188,11 +1337,12 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
           ) : (
             t.messages.map((x, i) => (
               <React.Fragment key={i}>
-                <article className={x.error ? "error" : ""}>
-                  <Face m={d.members.find((y) => y.id === x.member)} />
+                <article className={"turn "+(x.role==="user"?"mine":"theirs")+(x.error?" failed":"")}>
+                  <Face m={x.role==="user"?self:d.members.find(y=>y.id===x.member)||{...member(),name:x.name}}/>
                   <div>
-                    <b>{x.name}</b>
-                    <div className="copy">{x.text}</div>
+                    <b>{x.role==="user"?self.name:x.name}</b>
+                    <div className="copy">{x.role==="assistant" && x.text ? <Rich text={x.text} name={x.name}/> : x.text|| (x.error?"请求未完成":"")}</div>
+                    {(x.error||/^(已取消|已停止|请求失败)$/.test(x.text))&&x.role==="assistant"&&!x.flow&&<button className="again" disabled={locked} onClick={()=>retry(i)}><RefreshCw/>重试</button>}
                     {assistant && !leadService && x.role === "assistant" && (
                       <button className="outline" onClick={onboard}>
                         <Plug />
@@ -1275,6 +1425,12 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                         )}
                       </div>
                     )}
+                    <div className="turnTools">
+                      {x.at&&<time>{new Date(x.at).toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit"})}</time>}
+                      <button title="复制" onClick={()=>navigator.clipboard.writeText(x.text).catch(fail)}><Copy/></button>
+                      <button title={x.role==="user"?"编辑后重发":"引用回复"} disabled={locked} onClick={()=>{D(draft+(draft?"\n":"")+(x.role==="user"?x.text:"> "+x.text.replaceAll("\n","\n> ")+"\n"));input.current?.focus()}}>{x.role==="user"?<PencilLine/>:<Reply/>}</button>
+                      {x.role==="assistant"&&!x.flow&&!x.error&&!x.hires&&!/^(已取消|已停止|请求失败)$/.test(x.text)&&<button disabled={locked} title="重新生成" onClick={()=>retry(i)}><RefreshCw/></button>}
+                    </div>
                   </div>
                 </article>
                 {x.flow &&
@@ -1296,29 +1452,32 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                         : "正在交付"
                       : f.status;
                     return (
-                      <article className="handoff">
+                      <article className="handoff turn theirs">
                         <Face m={lead || { ...member(), name: who(speaker) }} />
                         <div>
                           <b>{who(speaker)}</b>
-                          {f.autoTeam && (
-                            <small> · 分角色复核 {f.summary}</small>
-                          )}
                           {!(f.chat && f.status === "已交付") && (
                             <span className="phase">{status}</span>
                           )}
                           {f.chat && f.status === "已交付" && (
-                            <div className="copy">{last.text}</div>
+                            <><div className="copy"><Rich text={last.text} name={who(speaker)}/></div>
+                            <div className="turnTools"><button title="复制 Markdown" onClick={()=>navigator.clipboard.writeText(last.text||"").catch(fail)}><Copy/></button></div></>
                           )}
                           {plan.text && f.steps.length > 1 && (
                             <>
-                              <div className="copy">
-                                {f.steps
-                                  .slice(1)
-                                  .map((s) => who(s) + " " + s.name)
-                                  .join(" · ")}
-                              </div>
-                              <details>
-                                <summary>协作记录</summary>
+                              <details className="trail" onToggle={e=>{
+                                const target=e.target;
+                                if(!(target instanceof HTMLDetailsElement)||!target.open)return;
+                                requestAnimationFrame(()=>{
+                                  const area=feed.current;
+                                  if(!area||!target.open)return;
+                                  const r=target.getBoundingClientRect(),v=area.getBoundingClientRect();
+                                  const dy=Math.min(r.bottom-v.bottom+12,r.top-v.top-8);
+                                  if(dy>0)area.scrollTop+=dy;
+                                })
+                              }}>
+                                <summary>协作记录 <span>{f.steps.filter(s=>s.text).length} 个阶段</span></summary>
+                                {f.autoTeam && <p>{f.summary}</p>}
                                 {f.automation && (
                                   <p className="extensionReceipt">
                                     {f.automation.via === "model"
@@ -1333,42 +1492,15 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                                       : ""}
                                   </p>
                                 )}
-                                <p>{f.reason}</p>
-                                {f.events
-                                  .filter(
-                                    (x) =>
-                                      x.event.includes("冷却") ||
-                                      x.event.includes("额度不足") ||
-                                      x.event.includes("暂不可用"),
-                                  )
-                                  .map((x, i) => (
-                                    <small key={i}>{x.event}</small>
-                                  ))}
-                                {f.events
-                                  .filter((x) => x.event.startsWith("返工 "))
-                                  .map((x, i) => (
-                                    <p key={i}>{x.event}</p>
-                                  ))}
-                                {f.steps.slice(0, -1).map(
-                                  (s) =>
-                                    s.text && (
-                                      <div key={s.name}>
-                                        <b>
-                                          {who(s)} · {s.name}{" "}
-                                          {f.via?.[s.by || s.id] && (
-                                            <small>
-                                              {" "}
-                                              ·{" "}
-                                              {s.actual || f.via[s.by || s.id]}
-                                            </small>
-                                          )}
-                                        </b>
-                                        <div className="copy">
-                                          {readable(s.text)}
-                                        </div>
-                                      </div>
-                                    ),
-                                )}
+                                {f.reason && <details><summary>分工依据</summary><p>{f.reason}</p></details>}
+                                {Array.from(new Set(f.events.map(x=>x.event).filter(t=>/冷却|额度不足|暂不可用|^返工 /.test(t)).map(t=>t.includes("额度不足")&&t.includes("本机接管")?"主服务额度不足，部分阶段由本机接管。":t.replace(/([^·/]+?) \/ \1 \//g,"$1 /")))).map((e,i)=><small key={i}>{e}</small>)}
+                                {f.steps.map((s,i)=>{
+                                  if(!s.text)return null;
+                                  if(i===f.steps.length-1 && f.chat && f.status==="已交付")return <p key={i} className="signed">{who(s)} · 定稿已显示在上方</p>;
+                                  const model=(s.actual||f.via?.[s.by||s.id]||"").split(" / ").filter((m,k,arr)=>m!==who(s)&&arr.indexOf(m)===k).join(" / ");
+                                  return <details key={i} onToggle={e=>{const el=e.currentTarget;if(el.open)requestAnimationFrame(()=>{if(el.open)el.scrollIntoView({block:el.offsetHeight>(feed.current?.clientHeight||0)?"start":"nearest"})})}}><summary><strong>{who(s)}</strong>{/^(审查|复审)$/.test(s.name)?s.name+"意见":s.name}{model&&<small>{model}</small>}</summary>
+                                    <Rich text={readable(s.text)} name={who(s)}/></details>
+                                })}
                               </details>
                             </>
                           )}
@@ -1381,7 +1513,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                                       已写回 {f.output.files?.length}{" "}
                                       个文件，未提交或推送。
                                     </div>
-                                    <div>{f.steps[3]?.text}</div>
+                                    <Rich text={f.steps[3]?.text}/>
                                     <small>
                                       {f.output.passed} 项测试通过 · 已交叉审查
                                       {f.events.some((x) =>
@@ -1400,12 +1532,12 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                                       {f.output.files?.map((n) => (
                                         <div key={n}>{n}</div>
                                       ))}
-                                      <p>{last.text}</p>
+                                      <Rich text={last.text}/>
                                     </details>
                                   </>
                                 ) : f.output.tests ? (
                                   <>
-                                    {last.text}
+                                    <Rich text={last.text} name={who(speaker)}/>
                                     <br />
                                     <small>
                                       {f.output.tests} 项测试通过 · 代码已复核
@@ -1417,7 +1549,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                                     {readable(last.text)}
                                   </details>
                                 ) : (
-                                  last.text
+                                  <Rich text={last.text}/>
                                 )}
                               </div>
                               {f.output.passed && (
@@ -1454,7 +1586,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                           {["等待恢复", "暂停"].includes(f.status) && (
                             <small>
                               {f.events.at(-2)?.event} ·{" "}
-                              {f.next ? "将自动重试" : "在团队协作中继续"}
+                              <button className="again" onClick={()=>api.control({id:f.id,action:"resume"}).catch(fail)}><RefreshCw/>重试当前阶段</button>
                             </small>
                           )}
                           {!["已取消", "已交付"].includes(f.status) && (
@@ -1475,7 +1607,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
               </React.Fragment>
             ))
           )}
-          {locked && (
+          {locked && !away && (
             <p>
               <LoaderCircle className="spin" /> 等待模型响应
             </p>
@@ -1528,8 +1660,8 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
             >
               {personal
                 ? autoRun
-                  ? "工作 · Codex · 自动备用"
-                  : "日常 · Harness · 桌宠记忆"
+                  ? "仅本条交给团队 · 点击切回私聊"
+                  : "桌宠私聊 · 点击交给团队"
                 : autoRun
                   ? dynamic
                     ? "Asuna 自主判断 · " +
@@ -1555,9 +1687,15 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                 　将向成员发送源码，运行测试并写回
               </small>
             )}
-          {hint && !draft && <small className="tabHint">Tab 填入建议</small>}
           <textarea
             ref={input}
+            aria-label="消息输入框"
+            aria-keyshortcuts="Enter Shift+Enter Tab"
+            title={hint?"Tab 填入建议 · Enter 发送 · Shift+Enter 换行":"Enter 发送 · Shift+Enter 换行"}
+            onCompositionStart={()=>{composing.current=true}}
+            onCompositionEnd={()=>{composing.current=false}}
+            onBlur={()=>{composing.current=false}}
+            readOnly={away||writing}
             value={draft}
             onChange={(e) => D(e.target.value)}
             placeholder={
@@ -1566,24 +1704,26 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
             }
             maxLength={group ? 4000 : 12000}
             onKeyDown={(e) => {
+              if (e.currentTarget.readOnly || composing.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode===229) return;
+              if (e.key==="Enter" && !e.shiftKey && e.repeat) {e.preventDefault();return}
               if (
                 e.key === "Tab" &&
                 hint &&
-                !draft &&
+                !draft && !e.currentTarget.value && !e.repeat &&
                 !e.ctrlKey &&
                 !e.altKey &&
                 !e.metaKey &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
+                !e.shiftKey
               ) {
                 e.preventDefault();
                 D(hint);
+                const field=e.currentTarget;
+                requestAnimationFrame(()=>{if(field.value===hint)field.setSelectionRange(hint.length,hint.length)});
                 return;
               }
               if (
                 e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
+                !e.shiftKey
               ) {
                 e.preventDefault();
                 send();
@@ -1613,23 +1753,23 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                   <ChevronsUpDown size={14} />
                 </button>
               ) : (
-                (personal ? "日常 Harness · 工作 Codex" : team[0]?.model) ||
+                (personal ? "桌宠 Asuna · 共享记忆" : team[0]?.model) ||
                 ps.find((x) => x.id === team[0]?.provider)?.model ||
                 "未绑定模型"
               )}
             </small>
-            {locked ? (
+            {away ? <small>其他会话正在回复</small> : locked ? (
               <button onClick={() => jobs.forEach((id) => api.stop(id))}>
                 <Square />
               </button>
             ) : (
               <button
                 id="send"
-                disabled={!draft.trim()}
+                disabled={writing||!draft.trim()}
                 onClick={send}
-                title="发送"
+                title="发送 (Enter)"
               >
-                <ArrowUp />
+                {writing?"…":<ArrowUp />}
               </button>
             )}
           </footer>
@@ -1646,7 +1786,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
           <section
             role="dialog"
             className={
-              modal === "source" && !quick ? "scroll provider-page" : "scroll"
+              modal==="source"&&!quick?"scroll provider-page studioProvider":"scroll studio-"+modal
             }
           >
             <header>
@@ -1724,8 +1864,10 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
               />
             )}
             {modal === "settings" && (
-              <>
-                <label>外观</label>
+              <div className="prefs">
+                <nav>{["常规","服务与权限","技能与扩展","已归档会话"].map(s=><button key={s} aria-pressed={s===panel} onClick={()=>tab(s)}>{s}</button>)}</nav>
+                <div className="scroll">
+                {panel==="常规"&&<>                <label>外观</label>
                 <div className="choices">
                   {["system", "light", "dark"].map((v, i) => (
                     <button
@@ -1746,10 +1888,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                     onChange={(e) => save({ quiet: !e.target.checked })}
                   />{" "}
                   阶段完成提示音
-                </label>
-                <SafetyPanel />
-                <Extensions />
-                <label>布局</label>
+                </label>                <label>布局</label>
                 <div className="choices">
                   <button id="flip" onClick={() => style({ flip: !l.flip })}>
                     <PanelRight />
@@ -1762,8 +1901,8 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                 </div>
                 <p>
                   拖动侧栏边缘调整宽度，拖动成员调整顺序。布局和外观保存在本机。
-                </p>
-                <button
+                </p></>}
+                {panel==="服务与权限"&&<>                <button
                   className="outline"
                   disabled={locked}
                   onClick={() => source(provider())}
@@ -1774,8 +1913,21 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                 <label>数据边界</label>
                 <p>
                   项目工作群自动分工，向所选成员发送任务和阶段结果，可能产生费用。以「修改当前项目」开头会读取并外发源码、运行测试，审查后写回项目。
-                </p>
-              </>
+                </p><SafetyPanel/></>}
+                {panel==="技能与扩展"&&<Extensions/>}
+                {panel==="已归档会话"&&<><label>已归档会话</label>
+                  {!d.threads.some(r=>r.archived)&&<p>暂无归档会话</p>}
+                  {d.threads.filter(r=>r.archived).map(r=>erase===r.id?
+                    <div className="archiveCheck" key={r.id}><strong>删除「{r.title}」？</strong>
+                    <p>会话和关联协作记录将永久删除。项目文件和独立记忆保留。</p>
+                    <div><button disabled={erasing} onClick={()=>setErase("")}>取消</button>
+                    <button id="confirmErase" className="erase" disabled={locked||erasing} onClick={()=>deleteArchived(r.id)}>永久删除</button></div></div>:
+                    <div className="restoreRow" key={r.id}><span>{r.title}<small>{d.projects.find(p=>p.id===r.project)?.name||"独立会话"}</small></span>
+                    <button disabled={locked||erasing} onClick={()=>save({threads:d.threads.map(y=>y.id===r.id?{...y,archived:false}:y)})}><ArchiveRestore/>恢复</button>
+                    <button className="erase" disabled={locked||erasing} onClick={()=>setErase(r.id)}><Trash2/>删除</button></div>)}
+                </>}
+                </div>
+              </div>
             )}
             {modal === "project" && (
               <>
@@ -1817,29 +1969,38 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
             )}
             {modal === "member" && (
               <>
-                <div className="choices">
+                {!m.id&&<div className="recruit">
+                  <label>职责<select id="newRole" disabled={writing} value={manual?"custom":m.role} onChange={e=>{if(e.target.value==="custom"){customRole(true);M({...m,role:""})}else{customRole(false);generate(e.target.value)}}}>
+                  <option disabled value="">选择职业</option>{roles.map(x=><option key={x}>{x}</option>)}<option value="custom">自定义</option></select></label>
+                  <small>{writing?"Asuna 正在编写人设…":"选择岗位后，Asuna 会调用模型起草人设并推荐服务，保存后加入团队。"}</small>
+                  {!!d.vault?.length&&<label>接入归档记忆<select value={m.inherit||""} onChange={e=>M({...m,inherit:e.target.value})}><option value="">独立新记忆</option>{d.vault.map(v=><option key={v.id} value={v.id}>{v.name} · {v.role}</option>)}</select></label>}
+                </div>}
+                {(manual||m.id||m.role)&&<>{m.id==="asuna"?<AssistantLooks value={m.character} select={character=>M({...m,character})}/>:<div className="choices">
                   <Face m={m} />
-                  <button
-                    id="avatar"
-                    onClick={async () => {
-                      try {
-                        const avatar = await api.avatar();
-                        if (avatar) M({ ...m, avatar });
-                      } catch (e) {
-                        fail(e);
-                      }
-                    }}
-                  >
+                  {!owner&&<button id="chooseLook" onClick={()=>shelfOpen(!shelf)}>{shelf?"收起形象库":"选择形象"}</button>}
+                  <input hidden ref={fileInput} type="file" id="portraitFile" accept="image/jpeg,image/png,image/webp" onChange={e=>{
+                    const file=e.target.files?.[0];e.target.value="";
+                    if(!file)return;
+                    if(file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))return E("请选择 5 MB 以内的 JPG、PNG 或 WebP");
+                    const reader=new FileReader();
+                    reader.onerror=()=>E("不能读取此图片");
+                    reader.onload=()=>{const image=new Image();image.onload=()=>{E("");cropping(image.src)};image.onerror=()=>E("不能读取此图片");image.src=String(reader.result)};
+                    reader.readAsDataURL(file);
+                  }}/>
+                  <button id="avatar" onClick={()=>fileInput.current?.click()}>
                     <ImagePlus />
                     上传头像
                   </button>
-                  {m.avatar && (
+
+                  {m.avatar && !m.character && (
                     <button onClick={() => M({ ...m, avatar: "" })}>
                       移除
                     </button>
-                  )}
-                </div>
-                <div className="colors">
+                   )}
+                </div>}
+                {shelf&&!owner&&m.id!=="asuna"&&<Gallery chosen={m.character} onSelect={character=>M({...m,character})}/>}
+                {m.id!=="asuna"&&m.character&&<small>当前形象 · {lookFor(m.character)?.name}</small>}
+                <div className="colors" hidden={m.id==="asuna"||!!m.character||!!m.avatar}>
                   {colors.map((color) => (
                     <button
                       key={color}
@@ -1860,25 +2021,23 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                       onChange={(e) => M({ ...m, name: e.target.value })}
                     />
                   </label>
-                  <label>
-                    职责
-                    <input
-                      id="role"
-                      maxLength={40}
-                      value={m.role}
-                      onChange={(e) => M({ ...m, role: e.target.value })}
-                    />
-                  </label>
+                  {(m.id||manual)&&<label>职责
+                    {owner?<input disabled value="CEO"/>:m.id?<><select id="role" disabled={writing} value={manual?"custom":m.role} onChange={e=>{const role=e.target.value;if(role==="custom"){customRole(true);return}customRole(false);M({...m,role})}}>
+                      {!roles.includes(m.role)&&<option value={m.role}>{m.role||"保留原职责"}</option>}
+                      {roles.map(x=><option key={x}>{x}</option>)}<option value="custom">自定义…</option></select>
+                      {manual&&<input id="customRole" aria-label="自定义职责" maxLength={40} value={m.role} onChange={e=>M({...m,role:e.target.value})}/>}</>:<input id="role" maxLength={40} value={m.role} onChange={e=>M({...m,role:e.target.value})}/>}
+                  </label>}
                 </div>
-                <label>
-                  人设与工作方式
-                  <textarea
-                    id="persona"
-                    maxLength={6000}
-                    value={m.persona}
-                    onChange={(e) => M({ ...m, persona: e.target.value })}
-                  />
-                </label>
+                {!owner&&<>
+                <div className="sheet">
+                  <div><FileText/><strong>{m.name||"成员"}.md</strong>
+                  {!m.id&&<button disabled={writing||!m.role.trim()} onClick={()=>generate(m.role)}><WandSparkles/>生成</button>}
+                  <button onClick={()=>view(!preview)}>{preview?"编辑":"预览"}</button></div>
+                  {preview?<div className="mdView turn"><Rich text={m.persona}/></div>:
+                  <textarea id="persona" aria-label="Markdown 人设文档" spellCheck={false} disabled={writing} maxLength={6000} value={m.persona} onChange={e=>M({...m,persona:e.target.value})}/>}
+                </div>
+                <details className="more" id="modelGroup" open={!m.provider&&!m.id}>
+                  <summary>模型服务<small>{ps.find(x=>x.id===m.provider)?.name||"暂不绑定"}</small></summary>
                 <label>
                   默认连接
                   <select
@@ -1947,6 +2106,23 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                       />
                     </label>
                   )}
+                </details>
+                <details className="more" id="accessGroup"><summary>成员权限<small>{m.id==="asuna"?"助理管理员":caps.mode==="manual"?"手动授权":caps.mode==="delegated"?"Asuna 代管":"跟随工作台"}</small></summary>
+                <section className="rights">
+  <div><strong>成员权限</strong><span>{m.id==="asuna"?"助理管理员":m.access?.mode==="manual"?"手动锁定":m.access?.mode==="delegated"?"Asuna 代管":"跟随工作台"}</span></div>
+  {privileges.some(([k])=>ceiling[k]===false)&&<p>工作台已关闭：{privileges.filter(([k])=>ceiling[k]===false).map(([,v])=>v).join("、")}</p>}
+  {m.id==="asuna"?<p>拥有工作台已开放的全部能力。私聊中可说「修改 Codex 的人设」或「按职责分配 Codex 权限」。</p>:<>
+    <div className="modes">
+      {(["inherit","delegated","manual"] as const).map((mode,i)=><button type="button" key={mode} disabled={writing} aria-pressed={(m.access?.mode||"inherit")===mode} onClick={()=>M({...m,access:{...caps,mode}})}>{["跟随工作台","Asuna 代管","手动授权"][i]}</button>)}
+    </div>
+    <div className="grants">{privileges.map(([k,label])=><label key={k}><input type="checkbox" checked={caps[k]} disabled={writing||caps.mode!=="manual"} onChange={e=>M({...m,access:{...caps,[k]:e.target.checked}})}/>{label}</label>)}</div>
+    {caps.mode==="manual"&&<div><button type="button" onClick={()=>M({...m,access:{...full,mode:"manual"}})}>全部授予</button><button type="button" onClick={()=>M({...m,access:{mode:"manual",read:false,write:false,run:false,plugins:false}})}>全部撤销</button></div>}
+    {caps.mode==="delegated"&&m.id&&<button type="button" disabled={writing} onClick={()=>propose(m,"access","根据当前岗位推荐所需权限，不授予与职责无关的能力。",false)}>让 Asuna 按职责分配</button>}
+    <p>{writing?"Asuna 正在起草…":caps.mode==="delegated"?"保存后可私聊 Asuna：「按职责分配"+m.name+"权限」。":"手动授权后，Asuna 不能覆盖你的选择。"} 工作台总开关优先，仅约束应用内项目操作，不限制普通对话。</p>
+  </>}
+</section>
+
+                </details>
                 {m.id && m.id !== "asuna" && (
                   <button
                     className="danger"
@@ -1956,6 +2132,8 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                     移除成员
                   </button>
                 )}
+                </>}
+                </>}
               </>
             )}
             {modal === "source" && quick && (
@@ -2007,9 +2185,10 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                           P(savedCustom.current || provider());
                         } else {
                           savedCustom.current = p;
-                          P(savedPreset.current || preset("codex"));
+                          P(savedPreset.current || servicePreset("deepseek"));
                         }
                         setCustom(isCustom);
+                        expand(false);
                         L(
                           (isCustom ? savedCustom.current : savedPreset.current)
                             ?.catalog || [],
@@ -2046,17 +2225,17 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                 ) : (
                   <>
                     <p className="hint">
-                      选择已登录的本机客户端，或接入模型服务。
+                      选择提供商并填写密钥，或连接已安装的本机客户端。
                     </p>
                     <label>
                       提供商
                       <select
                         id="kind"
-                        value={p.kind}
+                        value={serviceCode}
                         disabled={testing}
                         onChange={(e) => {
                           P({
-                            ...preset(e.target.value),
+                            ...servicePreset(e.target.value),
                             id: p.id,
                             clear: true,
                           });
@@ -2064,6 +2243,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                           E("");
                         }}
                       >
+                        <option value="deepseek">DeepSeek</option><option value="kimi">Kimi</option>
                         {Object.entries(protocols).map(([id, [name]]) => (
                           <option key={id} value={id}>
                             {name}
@@ -2074,6 +2254,36 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                     <p className="hint">{protocols[p.kind]?.[3]}</p>
                   </>
                 )}
+                {simple&&<>                    <label>
+                      API 密钥
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        disabled={testing}
+                        placeholder={
+                          p.hasKey && !p.clear
+                            ? "已加密保存，留空沿用"
+                            : "输入 API 密钥"
+                        }
+                        value={p.key || ""}
+                        onChange={(e) => {
+                          P({ ...p, key: e.target.value, catalog: [] });
+                          L([]);
+                        }}
+                      />
+                    </label>
+                    {p.hasKey && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={!!p.clear}
+                          onChange={(e) => P({ ...p, clear: e.target.checked })}
+                        />
+                        清除旧密钥
+                      </label>
+                    )}{!p.key&&(!p.hasKey||p.clear)&&<small className="keyHint">请填写此提供商的 API 密钥</small>}</>}
+                <details className="connection" key={serviceCode+String(custom)} open={!simple||advanced} onToggle={e=>{if(simple)expand(e.currentTarget.open)}}>
+                <summary>自定义设置</summary>
                 <label>
                   显示名称
                   <input
@@ -2163,7 +2373,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                         </select>
                       </label>
                     )}
-                    <label>
+                    {!simple&&<>                    <label>
                       API 密钥
                       <input
                         type="password"
@@ -2190,7 +2400,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                         />
                         清除旧密钥
                       </label>
-                    )}
+                    )}</>}
                   </>
                 )}
                 {!["codex", "dsh", "muse", "asuna"].includes(p.kind) && (
@@ -2271,6 +2481,8 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                     <option key={n} value={n} />
                   ))}
                 </datalist>
+                {!["codex","muse","dsh","asuna"].includes(p.kind)&&<button className="outline" disabled={!p.model.trim()||models.includes(p.model.trim())} onClick={()=>L([...models,p.model.trim()])}><Plus/>添加模型</button>}
+                </details>
                 {!fromMember &&
                   !p.id &&
                   team.length === 1 &&
@@ -2324,7 +2536,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
             )}
             {modal.startsWith("remove") && (
               <p>
-                确认移除？不会删除磁盘目录或历史消息。移除项目后，会话归入独立会话。
+                {modal==="removeMember"?"移除成员后，个人记忆将归档。新建成员时可以选择接入。历史消息会保留。":"确认移除？磁盘目录和历史消息将保留。移除项目后会话归入独立会话。"}
               </p>
             )}
             {err && <div className="error">{err}</div>}
@@ -2340,10 +2552,22 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                 <button
                   className="primary"
                   id="save"
-                  disabled={locked || testing}
+                  disabled={locked || testing || writing || (modal==="member"&&!m.id&&!m.role&&!manual)}
                   onClick={async () => {
                     try {
                       if (modal === "source") {
+                        if(simple&&!p.model.trim()){
+                          expand(true);
+                          if(!p.key&&!p.hasKey)throw Error("请填写 API 密钥");
+                          T(true);
+                          try{
+                            const names=await api.models(p);
+                            L(names);
+                            if(names.length)P({...p,model:names[0],catalog:names});
+                            E(names.length?"请选择默认模型，再保存":"请手动填写模型 ID");
+                          }finally{T(false)}
+                          return;
+                        }
                         if (
                           /^https:\/\/api\.deepseek\.com(?:\/v1)?\/?$/.test(
                             p.url,
@@ -2376,6 +2600,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                             routed: false,
                           });
                           dialog("member");
+                          if(!m.id&&m.role&&!m.persona)await generate(m.role,result.list.find(x=>x.id===result.id));
                         } else {
                           if (
                             bindFirst &&
@@ -2402,6 +2627,7 @@ function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
                       }
                       if (modal === "removeMember") {
                         await save({
+                          vault:[...(d.vault||[]),{id:m.id,name:m.name,role:m.role}],
                           members: d.members.filter((x) => x.id !== m.id),
                           threads: d.threads.map((x) => ({
                             ...x,
@@ -2454,6 +2680,9 @@ api
   .load()
   .then(async ({ doc, providers }) => {
     const data = doc || initial();
+    data.members=data.members.map(x=>x.id==="asuna"&&(!x.persona||x.persona===legacyPersona||x.persona==="你是 Asuna，负责安排协作和如实汇报结果，使用简洁中文。")?{...x,persona}:x);
+    if(!data.members.some(x=>x.id==="asuna"))data.members.unshift(initial().members[0]);
+    if(data.threads.find(r=>r.id===data.thread)?.archived)data.thread="";
     if (!doc) await api.save(data);
     createRoot(document.getElementById("root")!).render(
       <App doc={data} providers={providers} />,
