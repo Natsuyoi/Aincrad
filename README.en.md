@@ -103,7 +103,9 @@ The team was asked to check concurrent bookings and seat availability after canc
 
 ## Quick start
 
-1. **Install.** Download the Windows x64 installer and SHA256SUMS.txt from [Releases](https://github.com/Natsuyoi/Aincrad/releases/latest). The installer is unsigned. Run `Get-FileHash .\Aincrad-1.1.0-Setup.exe -Algorithm SHA256` in PowerShell, adjusting the filename to match your download. Compare the result with the published checksum before running it.
+**v1.1.1** · Gemini now has six animated states. Existing Gemini selections carry over.
+
+1. **Install.** Download the Windows x64 installer and SHA256SUMS.txt from [Releases](https://github.com/Natsuyoi/Aincrad/releases/latest). The installer is unsigned. Run `Get-FileHash .\Aincrad-1.1.1-Setup.exe -Algorithm SHA256` in PowerShell, adjusting the filename to match your download. Compare the result with the published checksum before running it.
 2. **Connect a model.** Open Model Services (模型服务) and assign a service to Asuna. Start with a single model or connect separate models for drafting and review.
 3. **Create a group.** Select New Group (新建工作群), choose members, and send your first request. Select a project folder and grant permissions when you want the team to save files.
 

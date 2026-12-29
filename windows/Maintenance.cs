@@ -7,7 +7,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 static class Maintenance {
-    internal const string VersionText="1.1.0";
+    internal const string VersionText="1.1.1";
     const string Key=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Aincrad.Community";
     internal const string Link="Aincrad Community.lnk";
     internal static string Sandbox;

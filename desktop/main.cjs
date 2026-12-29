@@ -13,7 +13,7 @@ const fs = require("node:fs"),
 const { pathToFileURL } = require("node:url");
 const { request, context } = require("./providers.cjs");
 const smoke = !app.isPackaged && process.argv.includes("--smoke");
-app.setName("Aincrad 1.1.0");
+app.setName("Aincrad 1.1.1");
 const home = smoke
   ? process.env.AINCRAD_TEST_HOME ||
     fs.mkdtempSync(path.join(os.tmpdir(), "aincrad-check-"))

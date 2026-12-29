@@ -1,13 +1,13 @@
-# Aincrad 1.1.0 · Windows x64
+# Aincrad 1.1.1 · Windows x64
 
-[下载安装包](https://github.com/Natsuyoi/Aincrad/releases/download/v1.1.0/Aincrad-1.1.0-Setup.exe) · [SHA-256](https://github.com/Natsuyoi/Aincrad/releases/download/v1.1.0/SHA256SUMS.txt)
+[下载安装包](https://github.com/Natsuyoi/Aincrad/releases/download/v1.1.1/Aincrad-1.1.1-Setup.exe) · [SHA-256](https://github.com/Natsuyoi/Aincrad/releases/download/v1.1.1/SHA256SUMS.txt)
 
 ## 安装和首次迁移
 
 1. 在下载目录打开 PowerShell，运行下方命令，与同版本 SHA256SUMS.txt 核对。若不一致，请勿运行。当前没有 Authenticode 签名，哈希不能代替签名。
 
    ~~~powershell
-   Get-FileHash .\Aincrad-1.1.0-Setup.exe -Algorithm SHA256
+   Get-FileHash .\Aincrad-1.1.1-Setup.exe -Algorithm SHA256
    ~~~
 
 2. 退出旧版（右键托盘 → 退出）。升级前请备份项目目录与 %APPDATA%\Aincrad-Community-111 整个文件夹。备份可能含私人信息和加密凭据，请勿上传。
@@ -15,6 +15,8 @@
 4. 启动后检查项目、会话、成员、模型配置和记忆。程序目录与工作区独立，模型密钥仍受原 Windows 账户的加密保护。外部项目文件不会被搬动。首次使用请在「模型服务」中配置 API 或本地 Ollama。
 
 **静默启动与唤起：** 勾选后，安装程序在当前用户的 Windows 启动目录注册带 `--silent` 的入口。登录后只显示托盘图标，不会主动打开 Muse。双击桌面快捷方式或托盘图标显示工作台；关闭窗口会返回托盘。要完全退出，请右键托盘图标选择「退出」。如果桌面双击发生在后台初始化期间，工作台会在页面加载完成后显示。
+
+**从 1.1.0 升级：** 先备份工作区，使用托盘更新或运行新版安装包，在原位置升级，无需先卸载。升级后在成员形象库选择「Gemini · 粉彩」，可预览六种状态。原 Gemini 绑定沿用。
 
 **从 1.0.11 / R2 升级：** 旧版没有更新器和卸载登记。请手动下载安装一次，使用新目录，在同一 Windows 账户下复用社区版工作区。确认后可移除旧版专用程序文件与旧快捷方式，包括 Win+R 输入 shell:startup 后看到的旧版自启项。不要删除工作区、项目或其他文件。不要同时运行两个版本。个人版不是同一个工作区。
 

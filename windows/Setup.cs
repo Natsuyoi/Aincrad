@@ -55,7 +55,7 @@ class Setup : Form {
         var logo=Place(head,new PictureBox(),28,22,60,60);logo.SizeMode=PictureBoxSizeMode.Zoom;
         using(var icon=new Icon(Icon,new Size(64,64)))logo.Image=icon.ToBitmap();
         var title=Caption(head,"安装 Aincrad",104,13,445,44,18,true,Ink);
-        Caption(head,"多智能体协作工作台    /    社区版 1.1.0    ·    Windows x64",106,56,507,29,9.5f,false,Muted);
+        Caption(head,"多智能体协作工作台    /    社区版 1.1.1    ·    Windows x64",106,56,507,29,9.5f,false,Muted);
         Place(this,options,0,104,640,234);
         Caption(options,"安装位置",28,15,220,34,11,true,Ink);
         Place(options,reset,493,16,118,30);reset.Text="恢复默认路径";reset.FlatStyle=FlatStyle.Flat;
