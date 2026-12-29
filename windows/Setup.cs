@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 
 class Setup : Form {
-    const string NameDir="Aincrad-1.0.11", Link="Aincrad 1.0.11.lnk";
+    const string NameDir="Aincrad Community", Link=Maintenance.Link;
     const long Required=364991885;
     static string DefaultPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs",NameDir); } }
     static readonly Color Ink=Color.FromArgb(31,34,59), Muted=Color.FromArgb(92,99,121), Purple=Color.FromArgb(91,69,203);
@@ -55,7 +55,7 @@ class Setup : Form {
         var logo=Place(head,new PictureBox(),28,22,60,60);logo.SizeMode=PictureBoxSizeMode.Zoom;
         using(var icon=new Icon(Icon,new Size(64,64)))logo.Image=icon.ToBitmap();
         var title=Caption(head,"安装 Aincrad",104,13,445,44,18,true,Ink);
-        Caption(head,"多智能体协作工作台    /    社区版 1.0.11    ·    Windows x64",106,56,507,29,9.5f,false,Muted);
+        Caption(head,"多智能体协作工作台    /    社区版 1.0.12    ·    Windows x64",106,56,507,29,9.5f,false,Muted);
         Place(this,options,0,104,640,234);
         Caption(options,"安装位置",28,15,220,34,11,true,Ink);
         Place(options,reset,493,16,118,30);reset.Text="恢复默认路径";reset.FlatStyle=FlatStyle.Flat;
@@ -138,14 +138,16 @@ class Setup : Form {
     static string Suggest(string folder){
         return Path.GetPathRoot(folder)==folder||Directory.GetFileSystemEntries(folder).Length!=0?Path.Combine(folder,NameDir):folder;
     }
-    static string ValidateTarget(string input){
+    static string ValidateTarget(string input,bool staging=false){
         var t=input.Trim().Trim('"').Replace('/','\\').TrimEnd('\\');
-        if(!Regex.IsMatch(t,@"^[a-zA-Z]:\\")||t.Length>165)throw new IOException(@"请输入本地磁盘上的完整目录，例如 D:\Apps\Aincrad，最长 165 个字符。");
+        if(!Regex.IsMatch(t,@"^[a-zA-Z]:\\")||t.Length>(staging?165:150))throw new IOException(@"请输入本地磁盘上的完整目录，例如 D:\Apps\Aincrad，最长 150 个字符。");
         foreach(string n in t.Substring(3).Split('\\'))
             if(n.Length==0||n.EndsWith(".")||n.EndsWith(" ")||n.IndexOfAny(Path.GetInvalidFileNameChars())>=0||
               Regex.IsMatch(n,@"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)",RegexOptions.IgnoreCase))
                 throw new IOException("路径含有无效的文件夹名称。");
         string target=Path.GetFullPath(t);
+        string profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Aincrad-Community-111");
+        if((target+"\\").StartsWith(profile+"\\",StringComparison.OrdinalIgnoreCase))throw new IOException("请勿安装到工作区目录。");
         var drive=new DriveInfo(Path.GetPathRoot(target));
         if(!drive.IsReady||drive.DriveType==DriveType.Network)throw new IOException("请选择可用的本地磁盘。");
         if(drive.AvailableFreeSpace<Required+16777216)throw new IOException("可用空间不足，请更换磁盘。");
@@ -178,8 +180,8 @@ class Setup : Form {
             File.Move(tmp,link);created.Add(link);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
-    static void Install(Plan plan,Action<int> progress){
-        string target=ValidateTarget(plan.target);
+    static void Install(Plan plan,Action<int> progress,bool staging=false){
+        string target=ValidateTarget(plan.target,staging);
         if(File.Exists(plan.desk)||File.Exists(plan.boot))throw new IOException("快捷方式已存在，请取消对应选项或先移走旧快捷方式。");
         byte[] payload;
         using(var stream=File.OpenRead(Application.ExecutablePath)){
@@ -212,13 +214,34 @@ class Setup : Form {
             }
             string exe=Path.Combine(target,"Aincrad.exe");
             if(!File.Exists(exe))throw new IOException("缺少程序文件。");
-            Shortcut(plan.desk,exe,false,created);Shortcut(plan.boot,exe,true,created);progress(100);
+            Maintenance.Record(target);
+            created.Add(Path.Combine(target,"Aincrad.files"));
+            Shortcut(plan.desk,exe,false,created);Shortcut(plan.boot,exe,true,created);
+            if(!staging)Maintenance.Register(target);
+            progress(100);
         }catch{
             created.Reverse();dirs.Reverse();
             foreach(var n in created)try{File.Delete(n);}catch{}
             foreach(var n in dirs)try{Directory.Delete(n,false);}catch{}
             throw;
         }
+    }
+    static void Upgrade(string target,bool fail){
+        Maintenance.CheckRoot(target);
+        string stage=target+".new-"+Guid.NewGuid().ToString("N").Substring(0,8);
+        if(Directory.Exists(stage))throw new IOException("暂存目录已存在。");
+        Install(new Plan(stage,false,false,Maintenance.Sandbox),p=>{},true);
+        try{Maintenance.Swap(target,stage,fail);}
+        catch{Maintenance.Discard(stage);throw;}
+    }
+    static int Update(int pid){
+        var target=Maintenance.Installed;
+        try{
+            if(pid>0)try{if(!Process.GetProcessById(pid).WaitForExit(30000))throw new IOException("请退出 Aincrad 后重试。");}catch(ArgumentException){}
+            if(target==null||!Directory.Exists(target))throw new IOException("未找到安装目录。");
+            Upgrade(target,false);
+            Process.Start(Path.Combine(target,"Aincrad.exe"));return 0;
+        }catch(Exception e){MessageBox.Show("升级未完成："+e.Message,"Aincrad");return 1;}
     }
     void TestShow(){
         StartPosition=FormStartPosition.Manual;Location=new Point(-10000,-10000);
@@ -233,13 +256,18 @@ class Setup : Form {
     }
     [STAThread] static int Main(string[] args){
         SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+        if(args.Length==2&&args[0]=="--upgrade")return Update(Int32.Parse(args[1]));
+        if(args.Length==0&&Directory.Exists(Maintenance.Installed)){
+            if(MessageBox.Show("请先退出 Aincrad。是否更新或修复当前安装？\n"+Maintenance.Installed+"\n保留工作区和快捷方式。","Aincrad",MessageBoxButtons.YesNo)==DialogResult.Yes)return Update(0);
+            return 0;
+        }
         if(args.Length==0){Application.Run(new Setup());return 0;}
         if(args.Length!=2)return 2;
         string root=Path.GetFullPath(args[1]);
         if(Directory.Exists(root)||File.Exists(root))return 4;
         if(args[0]!="--verify"&&args[0]!="--custom"&&args[0]!="--preview")return 2;
         try{
-            Directory.CreateDirectory(root);
+            Maintenance.Sandbox=root;Directory.CreateDirectory(root);
             if(args[0]=="--preview"){
                 using(var form=new Setup()){
                     form.TestShow();
@@ -270,6 +298,24 @@ class Setup : Form {
                 if(!form.launch.Enabled||!form.launch.Checked)throw new Exception("launch option disabled");
                 form.SavePreview(Path.Combine(root,"complete.png"));form.launch.Checked=false;
                 if(form.CheckPath())throw new Exception("occupied path accepted");
+            }
+            if(!custom){
+                if(Maintenance.Installed!=target)throw new Exception("registration");
+                var reg=File.ReadAllText(Path.Combine(root,"uninstall-entry.txt"));
+                if(!reg.Contains(Maintenance.Quote(Path.Combine(target,"Uninstall.exe"))))throw new Exception("command");
+                var app=Path.Combine(target,"Aincrad.exe");
+                var marker=Path.Combine(target,"NOTICE.txt");
+                File.AppendAllText(marker,"test-prior");
+                File.Delete(Path.Combine(target,"Aincrad.files"));Maintenance.Record(target);
+                try{Upgrade(target,true);throw new Exception("no failure");}
+                catch(IOException e){if(e.Message!="rollback test")throw;}
+                if(!File.ReadAllText(marker).EndsWith("test-prior"))throw new Exception("rollback");
+                Upgrade(target,false);
+                if(!File.Exists(app)||File.ReadAllText(marker).EndsWith("test-prior"))throw new Exception("upgrade");
+                File.WriteAllText(Path.Combine(target,"personal.txt"),"keep");
+                Maintenance.Uninstall(target);
+                if(File.Exists(app)||Maintenance.Installed!=null||!File.Exists(Path.Combine(target,"personal.txt"))||
+                   Directory.GetFiles(root,"*.lnk",SearchOption.AllDirectories).Length!=0)throw new Exception("uninstall");
             }
             return 0;
         }catch(Exception e){File.WriteAllText(Path.Combine(root,"error.txt"),e.ToString());return 1;}

@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 if (process.platform !== "win32")
   throw Error("Portable build targets Windows only");
 const bin = path.dirname(require("electron"));
-const root = path.resolve("release", "Aincrad-1.0.11-" + process.arch);
+const root = path.resolve("release", "Aincrad-1.0.12-" + process.arch);
 if (fs.existsSync(root))
   throw Error("Output exists; archive it before building again: " + root);
 fs.cpSync(bin, root, {

@@ -2,7 +2,7 @@
 
 **在一个工作群里提出需求，查看 AI 如何分工、复核，最后拿到保存在本地项目中的成果。**
 
-[下载 Windows x64 安装向导 R2](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.11/Aincrad-1.0.11-Setup-R2.exe) · [SHA-256 校验清单](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.11/SHA256SUMS.txt) · [安装与卸载](INSTALL.md) · [工程设计](#engineering) · [测试与验收](#validation)
+[下载 Windows x64 安装向导 1.0.12](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.12/Aincrad-1.0.12-Setup.exe) · [SHA-256 校验清单](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.12/SHA256SUMS.txt) · [安装与卸载](INSTALL.md) · [工程设计](#engineering) · [测试与验收](#validation)
 
 ## 33 秒实录：让两个 AI 工具修复报名超员
 
@@ -101,9 +101,15 @@ v1.0.11 发布构建中，**77 项 Node.js 自动化测试通过，0 失败、0 
 
 这些数字描述测试集的运行结果，不是模型回答准确率，也不代表所有第三方服务都经过在线实测。
 
+## 安装与更新
+
+Windows 安装版支持自选路径和当前用户卸载登记。右键托盘 → **检查更新 → 立即升级**，校验后替换应用，保留原工作区。自动检查不自动安装，可在托盘关闭。
+
+**从 R2 迁移**：退出旧版，首次需手动安装 1.0.12 到新目录。同一 Windows 用户可沿用社区版数据。确认后再停用旧快捷方式。详见[迁移、升级和卸载](INSTALL.md)。
+
 ## 快速上手
 
-[下载 Windows x64 安装向导 R2](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.11/Aincrad-1.0.11-Setup-R2.exe) · [SHA-256 校验清单](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.11/SHA256SUMS.txt)
+[下载 Windows x64 安装向导 1.0.12](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.12/Aincrad-1.0.12-Setup.exe) · [SHA-256 校验清单](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.12/SHA256SUMS.txt)
 
 双击安装包，在「安装位置」直接输入路径或点击「浏览…」选择文件夹，例如 `D:\Apps\Aincrad`。确认路径后点击「开始安装」。 请使用新的或空的本地目录。安装包未签名，运行前请按[安装说明](INSTALL.md)校验。
 
@@ -131,6 +137,7 @@ Windows x64，Node.js 22.12 或更高、npm、Python 3.11+，安装包构建需�
 ~~~powershell
 npm ci
 npm test
+node --test tests/updates.test.mjs
 npm start
 ~~~
 

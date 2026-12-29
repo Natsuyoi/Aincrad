@@ -13,7 +13,7 @@ const fs = require("node:fs"),
 const { pathToFileURL } = require("node:url");
 const { request, context } = require("./providers.cjs");
 const smoke = !app.isPackaged && process.argv.includes("--smoke");
-app.setName("Aincrad 1.0.11");
+app.setName("Aincrad 1.0.12");
 const home = smoke
   ? process.env.AINCRAD_TEST_HOME ||
     fs.mkdtempSync(path.join(os.tmpdir(), "aincrad-check-"))
@@ -502,6 +502,10 @@ if (!smoke && !app.requestSingleInstanceLock()) {
           require("electron").Tray,
           require("electron").Menu,
           path.join(__dirname, "Aincrad.ico"),
+          app.isPackaged && !process.argv.includes("--isolated-check")
+            ? require("./updates.cjs").controller(app, dialog, () =>
+                engine.busy() || jobs.size || db.jobs().some(j => ["排队", "执行中"].includes(j.status)))
+            : null,
         );
       win.on("closed", () => {
         require("./muse.cjs").close();

@@ -123,7 +123,7 @@ function setup(db, crypto) {
   }
   return { policy, allow, set, status, mark, backup, restore };
 }
-function resident(app, win, Tray, Menu, icon) {
+function resident(app, win, Tray, Menu, icon, updates) {
   let quitting = false;
   const tray = new Tray(icon);
   const reveal = () => {
@@ -131,10 +131,17 @@ function resident(app, win, Tray, Menu, icon) {
     win.show();
     win.focus();
   };
-  tray.setToolTip("Aincrad Personal");
+  tray.setToolTip("Aincrad Community");
+  updates?.start(version => tray.setToolTip(version
+    ? "Aincrad " + version + " 可用 · 右键检查更新"
+    : "Aincrad · 正在下载并校验更新"));
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "打开 Aincrad", click: reveal },
+      ...(updates ? [
+        { label: "检查更新…", click: updates.check },
+        { label: "自动检查更新", type: "checkbox", checked: updates.enabled(), click: item => updates.toggle(item.checked) },
+      ] : []),
       { label: "退出", click: () => app.quit() },
     ]),
   );
