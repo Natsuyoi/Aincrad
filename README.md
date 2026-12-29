@@ -1,16 +1,12 @@
 <div align="center">
 
+**简体中文**　·　[English](README.en.md)
+
+![Aincrad · Asuna 和团队在云端工坊共同设计浮空城](docs/aincrad-cover.png)
+
 # Aincrad · AI 协作工作台
 
 **把需求发进工作群，Asuna 负责分工、跟进审查，把成果带回来。**
-
-<p>
-  <img src="src/avatar/characters/gpt-dragon-chibi/poster.png" width="16%" alt="GPT 龙娘">
-  <img src="src/avatar/characters/claude-nun/base-chibi.webp" width="16%" alt="Claude 修女">
-  <img src="src/avatar/asuna-studio/poster.webp" width="18%" alt="工坊助理 Asuna">
-  <img src="src/avatar/characters/deepseek-whale/base-chibi.webp" width="16%" alt="DeepSeek 鲸鱼">
-  <img src="src/avatar/characters/gemini-cat/base-chibi.webp" width="16%" alt="Gemini 猫娘">
-</p>
 
 [![最新版本](https://img.shields.io/github/v/release/Natsuyoi/Aincrad?label=Release&color=7357D9&style=flat-square)](https://github.com/Natsuyoi/Aincrad/releases/latest)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-52649B?style=flat-square)
