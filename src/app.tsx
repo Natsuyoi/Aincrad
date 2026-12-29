@@ -274,18 +274,9 @@ function readable(text?: string) {
   } catch {}
   return text;
 }
+declare const __BRAND_ICON__: string;
 function Logo() {
-  return (
-    <svg width="31" height="31" viewBox="0 0 1024 1024">
-      <rect width="1024" height="1024" rx="245" fill="#5341b4" />
-      <path d="M125 795L442 212H542L329 795Z" fill="white" />
-      <path d="M442 212H542L861 795H664Z" fill="#c0bcff" />
-      <path
-        d="M500 590l34 78 78 34-78 34-34 78-34-78-78-34 78-34Z M776 150l26 61 61 26-61 26-26 61-26-61-61-26 61-26Z"
-        fill="#ffe4a3"
-      />
-    </svg>
-  );
+  return <img src={__BRAND_ICON__} width="31" height="31" alt="" style={{ flexShrink: 0 }} />;
 }
 function App({ doc, providers }: { doc: Doc; providers: Provider[] }) {
   const [tools, openTools] = useState<string | null>(null);

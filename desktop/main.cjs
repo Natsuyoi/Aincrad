@@ -32,12 +32,8 @@ const jobs = new Map(),
 if (!smoke && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", (_, argv) => {
-    if (argv.includes("--silent")) return;
-    win?.restore();
-    win?.show();
-    win?.focus();
-  });
+  const launch = require("./launch.cjs").launchGate();
+  app.on("second-instance", launch.second);
   app.on("window-all-closed", () => app.quit());
   app.on("will-quit", () => db?.close());
   app
@@ -512,6 +508,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
         app.quit();
       });
       await win.loadURL(page);
+      launch.loaded(win);
       if (smoke)
         await require("../tests/smoke.cjs")({
           win,

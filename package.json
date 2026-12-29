@@ -7,7 +7,7 @@
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
     "start": "npm run build && electron .",
-    "test": "npm run build && node --test tests/stack.test.mjs tests/web.test.mjs tests/contracts.test.mjs tests/evidence.test.mjs tests/setup.test.mjs tests/routes.test.mjs tests/organize.test.mjs tests/guide.test.mjs tests/assistant.test.mjs tests/providers.test.mjs tests/flow.test.mjs tests/group.test.mjs tests/code.test.mjs tests/memory.test.mjs tests/project.test.mjs tests/tools.test.mjs tests/resilience.test.mjs && node tests/muse.cjs && electron . --smoke",
+    "test": "npm run build && node --test tests/launch.test.mjs tests/stack.test.mjs tests/web.test.mjs tests/contracts.test.mjs tests/evidence.test.mjs tests/setup.test.mjs tests/routes.test.mjs tests/organize.test.mjs tests/guide.test.mjs tests/assistant.test.mjs tests/providers.test.mjs tests/flow.test.mjs tests/group.test.mjs tests/code.test.mjs tests/memory.test.mjs tests/project.test.mjs tests/tools.test.mjs tests/resilience.test.mjs && node tests/muse.cjs && electron . --smoke",
     "portable": "npm run build && node portable.mjs"
   },
   "engines": {
