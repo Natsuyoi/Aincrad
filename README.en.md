@@ -2,11 +2,17 @@
 
 [简体中文](README.md)　·　**English**
 
-![Aincrad — Asuna and her team design a floating city together](docs/aincrad-cover.png)
-
 # Aincrad · A desktop workspace for AI teams
 
 **Post a request in the group chat. Asuna assigns the work, coordinates reviews, and brings back the result.**
+
+<p>
+  <img src="src/avatar/characters/gpt-dragon-chibi/poster.png" width="16%" alt="GPT Dragon">
+  <img src="src/avatar/characters/claude-nun/base-chibi.webp" width="16%" alt="Claude Nun">
+  <img src="src/avatar/asuna-studio/poster.webp" width="18%" alt="Asuna in Workshop mode">
+  <img src="src/avatar/characters/deepseek-whale/base-chibi.webp" width="16%" alt="DeepSeek Whale">
+  <img src="src/avatar/characters/gemini-cat/base-chibi.webp" width="16%" alt="Gemini Cat">
+</p>
 
 [![Latest release](https://img.shields.io/github/v/release/Natsuyoi/Aincrad?label=Release&color=7357D9&style=flat-square)](https://github.com/Natsuyoi/Aincrad/releases/latest)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-52649B?style=flat-square)
