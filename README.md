@@ -11,7 +11,7 @@
   <img src="docs/team/claude-work.gif" width="16%" alt="Claude 修女 · 工作中">
   <img src="docs/team/asuna-wait.gif" width="18%" alt="Asuna · 等待成员回传">
   <img src="docs/team/whale-done.gif" width="16%" alt="DeepSeek 鲸鱼 · 庆祝完成">
-  <img src="src/avatar/characters/gemini-cat/base-chibi.webp" width="16%" alt="Gemini 猫娘">
+  <img src="docs/team/gemini-connect.gif" width="16%" alt="Gemini · 连接中挥手">
 </p>
 
 [![最新版本](https://img.shields.io/github/v/release/Natsuyoi/Aincrad?label=Release&color=7357D9&style=flat-square)](https://github.com/Natsuyoi/Aincrad/releases/latest)

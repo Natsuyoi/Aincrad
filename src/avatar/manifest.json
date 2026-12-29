@@ -103,10 +103,15 @@
     },
     {
       "id": "gemini-cat",
-      "name": "Gemini 猫娘",
-      "poster": "avatar/characters/gemini-cat/base-chibi.webp",
+      "name": "Gemini · 粉彩",
+      "poster": "avatar/characters/gemini-six/poster.webp",
       "videos": {
-        "idle": "avatar/characters/gemini-cat/idle.mp4"
+        "idle": "avatar/characters/gemini-six/idle.mp4",
+        "working": "avatar/characters/gemini-six/working.mp4",
+        "making_something": "avatar/characters/gemini-six/making_something.mp4",
+        "waiting": "avatar/characters/gemini-six/waiting_for_subagents.mp4",
+        "done": "avatar/characters/gemini-six/milestone_level_up.mp4",
+        "connecting": "avatar/characters/gemini-six/connecting.mp4"
       }
     }
   ]
