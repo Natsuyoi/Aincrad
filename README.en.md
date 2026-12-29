@@ -30,7 +30,15 @@ Handoffs are where details get lost. Which patch did the reviewer see? Did the a
 
 <a id="case"></a>
 
-## A real cross-model code review
+## A model handoff in 12 seconds
+
+![Codex compares two discounts, DeepSeek Harness checks the math, and Asuna delivers the result](docs/price-check.gif)
+
+**¥200 vs. ¥204** — Codex compared a ¥40 discount with 15% off a ¥240 order. DeepSeek Harness checked the math using local Qwen. Asuna posted the verdict in chat: take ¥40 off and save an extra ¥4.
+
+*Highlights from a real run with wait times condensed. Review ran through Ollama, not the DeepSeek cloud API.*
+
+## A cross-model code review
 
 > We have two seats, but a duplicate registration took both. Fix registration and waitlisting, then add regression tests.
 

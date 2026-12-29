@@ -30,7 +30,15 @@
 
 <a id="case"></a>
 
-## 一次真实的跨模型协作
+## 12 秒看懂跨模型协作
+
+![240 元的订单，直减 40 元还是打八五折？Codex 计算，DeepSeek Harness 复核，Asuna 交付](docs/price-check.gif)
+
+**200 元 vs. 204 元**　Codex 比价，DeepSeek Harness 调用本地 Qwen 复核，Asuna 在工作群交付结论：选直减，省 4 元。
+
+*真实任务画面节选，已压缩等待时间。复核使用 Ollama 本地模型，未调用 DeepSeek 云端 API。*
+
+## 进阶案例 · 跨模型修复代码
 
 > 活动只有两个名额，重复报名却占了两个位置。请修好报名和候补逻辑，补上回归测试。
 
