@@ -30,30 +30,24 @@ Handoffs are where details get lost. Which patch did the reviewer see? Did the a
 
 <a id="case"></a>
 
-## A model handoff in 12 seconds
+## Pulse · Why did deployment come before testing?
 
-![Codex compares two discounts, DeepSeek Harness checks the math, and Asuna delivers the result](docs/price-check.gif)
+The scheduler trusted input order. Put deployment first and it would run ahead of its prerequisites. All three original tests passed.
 
-**¥200 vs. ¥204** — Codex compared a ¥40 discount with 15% off a ¥240 order. DeepSeek Harness checked the math using local Qwen. Asuna posted the verdict in chat: take ¥40 off and save an extra ¥4.
+![16-second walkthrough of planning, code changes, review, additional tests, and delivery](docs/pulse.gif)
 
-*Highlights from a real run with wait times condensed. Review ran through Ollama, not the DeepSeek cloud API.*
+**Correct plan:** build → test and lint in parallel → deploy. Pulse plans batches; it does not deploy services.
 
-## A cross-model code review
+Asuna assigned development, test design, and review by specialty. Codex implemented Kahn’s algorithm and the first 10 tests passed. The two-round review called for a missing case. DeepSeek Harness asked whether two independent tasks would stay in one batch. Codex added assertions for both input orders. After re-review, Asuna wrote three files back and verified their contents.
 
-> We have two seats, but a duplicate registration took both. Fix registration and waitlisting, then add regression tests.
+| Check | Result |
+| :--- | :--- |
+| Same regression suite | 7 failures before the fix → all 11 tests passed afterward |
+| Independent check after delivery | A DFS oracle checked every directed graph on four labeled vertices without self-loops: 543 DAGs scheduled correctly and 3,553 cyclic graphs rejected. |
 
-![SeatFlow recording: Asuna assigns the task, Codex edits the code, and DeepSeek Harness reviews it](docs/seatflow.gif)
+[Scheduler](examples/pulse/schedule.mjs) · [Regression tests](examples/pulse/schedule.regression.test.mjs) · [Independent verifier](examples/pulse/exhaustive.mjs) · [Run locally](#pulse-run)
 
-**33 seconds · SeatFlow** — Asuna broke down the request, Codex edited the code, and DeepSeek Harness reviewed it using a local Ollama model. After the first 10 tests passed, Codex added another edge case. **11 tests passed and 3 files were written back to the project.**
-
-With registrations arriving in the order Lin, Le, Lin, Yu, the second entry for Lin no longer takes a seat:
-
-| Result | Registered | Waitlisted |
-| :--- | :--- | :--- |
-| Before | Lin, Le, Lin | — |
-| After | Lin, Le | Yu |
-
-[Implementation](examples/seatflow/seats.mjs) · [Regression tests](examples/seatflow/registration.test.mjs) · [Reproduce the result](examples/seatflow/README.md)
+*16-second edit of real workspace captures, code excerpts, and verification results. Asuna, QA, and development used Codex. DeepSeek Harness reviewed the changes using local Qwen via Ollama.*
 
 <a id="workflow"></a>
 
@@ -161,15 +155,18 @@ The model proposes a plan. The application enforces permissions, tracks progress
 
 [Architecture diagram and trade-offs (中文) →](docs/architecture.md)
 
+<a id="pulse-run"></a>
+
 <details>
-<summary><b>Run SeatFlow without an AI account</b></summary>
+<summary><b>Run Pulse without an AI account</b></summary>
 
 From the repository root, use Node.js 22.12 or later. This tests the delivered code without calling a model.
 
 ~~~sh
-cd examples/seatflow
+cd examples/pulse
 node demo.mjs
 node --test
+node exhaustive.mjs
 ~~~
 
 </details>
@@ -185,7 +182,7 @@ npm test
 npm start
 ~~~
 
-Release 1.1.0 passed 84 workspace tests and 11 SeatFlow tests on Node.js 22.22.0. Coverage includes [assignment and revisions](tests/group.test.mjs), [rate-limit recovery](tests/flow.test.mjs), [memory isolation](tests/memory.test.mjs), and [browser checks](tests/web.test.mjs). These counts measure software tests, not model accuracy.
+Release 1.1.0 passed 84 workspace tests on Node.js 22.22.0. Coverage includes [assignment and revisions](tests/group.test.mjs), [rate-limit recovery](tests/flow.test.mjs), [memory isolation](tests/memory.test.mjs), and [browser checks](tests/web.test.mjs). These counts measure software tests, not model accuracy.
 
 Building the installer also requires Python 3.11+ and the .NET Framework 4.x x64 C# compiler. Close the application, then run:
 

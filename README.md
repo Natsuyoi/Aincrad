@@ -30,30 +30,24 @@
 
 <a id="case"></a>
 
-## 12 秒看懂跨模型协作
+## Pulse · 测试还没跑，为什么先部署了？
 
-![240 元的订单，直减 40 元还是打八五折？Codex 计算，DeepSeek Harness 复核，Asuna 交付](docs/price-check.gif)
+旧调度器按输入顺序安排任务。只要把部署放在列表第一位，它就会跳过前置条件。原有 3 项测试全部通过，却没发现这个问题。
 
-**200 元 vs. 204 元**　Codex 比价，DeepSeek Harness 调用本地 Qwen 复核，Asuna 在工作群交付结论：选直减，省 4 元。
+![16 秒开发实录：Asuna 派单、Codex 修复依赖调度、DeepSeek Harness 要求补测、复审与交付](docs/pulse.gif)
 
-*真实任务画面节选，已压缩等待时间。复核使用 Ollama 本地模型，未调用 DeepSeek 云端 API。*
+**修复后：** 构建 → 测试与静态检查可并行 → 部署。Pulse 生成执行批次，不实际部署服务。
 
-## 进阶案例 · 跨模型修复代码
+Asuna 根据专长分配开发、验收设计与审查。Codex 用 Kahn 算法重写调度逻辑，首轮 10 项测试通过。按两轮验收要求，DeepSeek Harness 提出补测：**两个互不依赖的任务，调换输入顺序后还能保持同批和原顺序吗？** Codex 自动补上正反两组断言，复审通过后，Asuna 将 3 个文件写回并回读。
 
-> 活动只有两个名额，重复报名却占了两个位置。请修好报名和候补逻辑，补上回归测试。
+| 验证 | 结果 |
+| :--- | :--- |
+| 同一套回归测试 | 旧实现 7 项失败 → 新实现 11 项全部通过 |
+| 交付后独立核验 | 用 DFS 枚举核对四节点无自环有向图：543 个无环图分批正确，3,553 个含环图全部拒绝 |
 
-![SeatFlow 开发实录：Asuna 派单，Codex 修改代码，DeepSeek Harness 复核](docs/seatflow.gif)
+[调度算法](examples/pulse/schedule.mjs) · [回归测试](examples/pulse/schedule.regression.test.mjs) · [独立验证](examples/pulse/exhaustive.mjs) · [本地复现](#pulse-run)
 
-**33 秒 · SeatFlow 开发实录**　Asuna 拆解需求，Codex 修改代码，DeepSeek Harness 调用本地 Ollama 复核。首轮 10 项测试通过后，Codex 又补了一项边界用例。最终 **11 项测试通过，3 个文件写回项目**。
-
-报名顺序是「小林、阿乐、小林、小雨」。修复后，重复报名不再占用名额：
-
-| 结果 | 报名成功 | 候补 |
-| :--- | :--- | :--- |
-| 修复前 | 小林、阿乐、小林 | — |
-| 修复后 | 小林、阿乐 | 小雨 |
-
-[查看实现](examples/seatflow/seats.mjs) · [阅读回归测试](examples/seatflow/registration.test.mjs) · [在本机复现结果](examples/seatflow/README.md)
+*16 秒剪辑，含真实工作群截图、代码摘录和验证结果。Asuna、QA 和开发使用 Codex；审查由 DeepSeek Harness 调用本地 Ollama 上的 Qwen 完成。*
 
 <a id="workflow"></a>
 
@@ -161,15 +155,18 @@ Aincrad 把规划交给模型，把权限、流程状态和交付条件交给程
 
 [阅读架构图与设计取舍 →](docs/architecture.md)
 
+<a id="pulse-run"></a>
+
 <details>
-<summary><b>不接入 AI，运行 SeatFlow 示例</b></summary>
+<summary><b>不接入 AI，运行 Pulse 示例</b></summary>
 
 在仓库根目录执行，需 Node.js 22.12+。这里验证的是已交付的代码，不会重新调用模型。
 
 ~~~sh
-cd examples/seatflow
+cd examples/pulse
 node demo.mjs
 node --test
+node exhaustive.mjs
 ~~~
 
 </details>
@@ -185,7 +182,7 @@ npm test
 npm start
 ~~~
 
-v1.1.0 在 Node.js 22.22.0 下通过了 84 项工作台测试和 11 项 SeatFlow 示例测试。覆盖[派单与返工](tests/group.test.mjs)、[限流恢复](tests/flow.test.mjs)、[记忆隔离](tests/memory.test.mjs)和[浏览器验收](tests/web.test.mjs)。这些数字反映工程测试结果，不代表模型准确率。
+v1.1.0 在 Node.js 22.22.0 下通过了 84 项工作台测试。覆盖[派单与返工](tests/group.test.mjs)、[限流恢复](tests/flow.test.mjs)、[记忆隔离](tests/memory.test.mjs)和[浏览器验收](tests/web.test.mjs)。这些数字反映工程测试结果，不代表模型准确率。
 
 构建安装包另需 Python 3.11+ 和 .NET Framework 4.x 的 x64 C# 编译器。退出应用后执行：
 
