@@ -1,63 +1,121 @@
-# Aincrad · AI 多智能体协作工作台
+<div align="center">
 
-**一句需求，多个 AI 分工。你看最终成果，也能追溯每一次修改。**
+# Aincrad · AI 协作工作台
 
-Aincrad 是一款 Windows 桌面应用。助理 Asuna 根据任务挑选成员，把执行和审查交给不同角色。审查发现遗漏，就带着意见退回修改；交付后，展开协作记录即可查看全过程。
+**把需求发进工作群，Asuna 负责分工、跟进审查，把成果带回来。**
 
-[下载 Windows x64 · v1.1.0](https://github.com/Natsuyoi/Aincrad/releases/tag/v1.1.0)　·　[安装与升级](INSTALL.md)　·　[技术架构](docs/architecture.md)　·　[代码案例](examples/seatflow/README.md)
+<p>
+  <img src="src/avatar/characters/gpt-dragon-chibi/poster.png" width="16%" alt="GPT 龙娘">
+  <img src="src/avatar/characters/claude-nun/base-chibi.webp" width="16%" alt="Claude 修女">
+  <img src="src/avatar/asuna-studio/poster.webp" width="18%" alt="工坊助理 Asuna">
+  <img src="src/avatar/characters/deepseek-whale/base-chibi.webp" width="16%" alt="DeepSeek 鲸鱼">
+  <img src="src/avatar/characters/gemini-cat/base-chibi.webp" width="16%" alt="Gemini 猫娘">
+</p>
 
-## 如果用户连续点了两次取消，名额会加两次吗？
+[![最新版本](https://img.shields.io/github/v/release/Natsuyoi/Aincrad?label=Release&color=7357D9&style=flat-square)](https://github.com/Natsuyoi/Aincrad/releases/latest)
+![Windows x64](https://img.shields.io/badge/Windows-x64-52649B?style=flat-square)
+![模型接入](https://img.shields.io/badge/API%20%C2%B7%20CLI-Ollama-287E79?style=flat-square)
 
-用户只提出“检查并发预约和取消恢复”。Nova 写初稿，Kai 指出还缺重复取消的检查。修订后，Asuna 交付三条可验收的操作和预期。
+[**下载 Windows 版**](https://github.com/Natsuyoi/Aincrad/releases/latest)　·　[安装指南](INSTALL.md)　·　[上手体验](#start)　·　[技术架构](docs/architecture.md)
 
-![工作群从派单到退回、修订、复审和交付](docs/team-review.gif)
+</div>
 
-*新版界面演示 · 18 秒。实际运行桌面端和工作流，模型回复使用固定测试数据，便于[复现](tests/smoke.cjs)。下方另附真实跨模型开发案例。*
+用多个 AI 做同一个项目，最耗心思的往往是把需求、代码和审查意见在几个窗口之间来回传递。Aincrad 把这件事放进一个工作群。你可以只看最终交付，也可以展开记录，查清**谁改了什么、为什么被退回、最后通过了哪些测试**。
 
-[查看交付界面](docs/flow.png) · [展开协作记录](docs/review.png) · [查看动态形象库](docs/team.png)
+## 一次真实的跨模型协作
 
-## v1.1.0 有什么新变化
+> 活动只有两个名额，重复报名却占了两个位置。请修好报名和候补逻辑，补上回归测试。
 
-- **团队更容易搭建**：按岗位招募，编辑 Markdown 人设，按成员分配权限，归档和继承记忆。
-- **交付更容易检查**：聊天分色，长记录可折叠。审查结论含糊时不直接交付，支持失败重试和 Tab 采纳下一步建议。
-- **成员状态看得见**：Asuna 可切换经典与工坊形象，另有 7 款动态成员形象。工作群跟随发言和任务状态切换展示。
+![SeatFlow 开发实录：Asuna 派单，Codex 修改代码，DeepSeek Harness 复核](docs/seatflow.gif)
 
-## 真实案例 · 33 秒看懂一次跨模型修复（早期版本）
+**33 秒 · SeatFlow 开发实录**　Asuna 拆解需求，Codex 修改代码，DeepSeek Harness 调用本地 Ollama 复核。首轮 10 项测试通过后，Codex 又补了一项边界用例。最终 **11 项测试通过，3 个文件写回项目**。
 
-> 活动只有两个名额，重复报名却挤占了名额。请修好报名和候补逻辑，补上回归测试。
+报名顺序是「小林、阿乐、小林、小雨」。修复后，重复报名不再占用名额：
 
-![Asuna 派单，Codex 修改代码，DeepSeek Harness 复核，补测后写回项目](docs/seatflow.gif)
-
-| 输入顺序：小林、阿乐、小林、小雨 | 已报名 | 候补 |
+| 结果 | 报名成功 | 候补 |
 | :--- | :--- | :--- |
 | 修复前 | 小林、阿乐、小林 | — |
 | 修复后 | 小林、阿乐 | 小雨 |
 
-这次由 **Codex 开发，DeepSeek Harness 通过本地 Ollama 复核**。首轮 10 项测试已通过，但任务要求再检查一轮边界情况。Codex 补充了一个用例，最终 **11 项测试通过，3 个文件写回项目**。[查看实现](examples/seatflow/seats.mjs) · [查看回归测试](examples/seatflow/registration.test.mjs)
+[查看实现](examples/seatflow/seats.mjs) · [阅读回归测试](examples/seatflow/registration.test.mjs) · [在本机复现结果](examples/seatflow/README.md)
 
-## 还能做什么？
+## 在工作群里能做什么？
 
-- **写文档**：让编辑起草、审查员核对事实，Asuna 定稿并保存 Markdown。[18 秒演示](docs/aincrad-workflow.gif) · [交付原文](docs/event-notice.md)
-- **改项目**：识别 React、Vue、FastAPI、Django 等项目特征。对支持的任务，在副本里修改代码、运行测试，再查看 Git Diff 和验收结果。
-- **组织团队**：一个模型可以分饰多个角色，也可以为开发、审查分别接入 API、本机 CLI 或 Ollama。不同角色不一定代表不同模型。
+| 你想做的事 | 团队如何协作 |
+| :--- | :--- |
+| 给现有项目改代码 | 识别项目结构，在副本中修改和测试，检查 Git Diff 与验收结果。 |
+| 写一份可以直接发出的通知 | 编辑起草，另一位成员核对日期、地点和限制条件，Asuna 汇总成 [Markdown 文档](docs/event-notice.md)。 |
+| 找出方案里的遗漏 | 审查员给出具体反例，执行者按意见修订，再交回审查。结论含糊时不会直接判定通过。 |
+| 接着上次的任务继续 | 从成员记忆和项目知识中检索相关约定。遇到限流，按授权切换备用服务或等待恢复。 |
+
+### 看看一次退回是怎么发生的
+
+用户要求检查并发预约和取消后的名额恢复。初稿覆盖了这两点，审查员又追问了一句：**如果用户连续点两次取消，名额会多加一次吗？**
+
+![工作群演示：Nova 起草，Kai 退回补充重复取消检查，Asuna 交付三条验收标准](docs/team-review.gif)
+
+*18 秒 · v1.1.0 界面演示。实际运行桌面端和协作流程，模型回复使用[固定测试样本](tests/smoke.cjs)，便于复现退回与复审。*
+
+[查看交付界面](docs/flow.png) · [展开协作记录](docs/review.png) · [观看文档协作演示](docs/aincrad-workflow.gif)
+
+<a id="start"></a>
+
+## 快速开始
+
+1. **安装。** 从 [Releases](https://github.com/Natsuyoi/Aincrad/releases/latest) 下载 Windows x64 安装包和校验文件。安装包尚未签名，请先按[安装指南](INSTALL.md)核对 SHA-256。
+2. **连接模型。** 打开「模型服务」，给 Asuna 绑定一个可用服务。先用一个模型体验不同岗位，再按需给执行和审查成员分别绑定模型。
+3. **新建工作群。** 选好成员，发出第一条需求。需要保存文件时，再选择项目目录并设置权限。
+
+可以从这句话开始：
+
+> 为一个报名系统写上线检查清单。请一位成员起草，另一位专门找反例。每条都写明操作和预期结果，最后由 Asuna 在群里交付。
+
+### 可以接入哪些 AI？
+
+| 接入方式 | 可选服务 | 准备工作 |
+| :--- | :--- | :--- |
+| 模型 API | OpenAI Chat Completions、Anthropic Messages 及兼容服务 | 选择提供商，或填写自定义地址、协议、模型与凭据 |
+| 本机客户端 | Codex CLI、DeepSeek Harness | 安装并登录相应客户端，选择可执行文件 |
+| 本地推理 | Ollama | 启动本地服务并准备模型 |
+
+**角色不等于模型。** 一个 API 可以供多位成员使用；如果希望不同模型互相检查，请分别绑定服务。形象也可以独立选择，不会改变模型路由。
+
+<details>
+<summary><b>自定义团队 · 人设、动态形象与权限</b></summary>
+
+你可以按岗位招募成员，在 Markdown 文件中调整说话习惯、职责与工作方式，单独设置项目读写、终端和插件权限。成员离开后，记忆可以归档，供新成员按需继承。
+
+Asuna 提供经典和工坊两套形象。成员形象库提供 7 款动态形象，也支持上传并裁切头像。右侧展示区会随发言和任务阶段切换。
+
+![Aincrad 成员编辑与动态形象库](docs/team.png)
+
+</details>
+
+> [!NOTE]
+> 会话与记忆保存在本机。选择外部模型后，任务和相关上下文会发送给相应服务，可能产生费用。只向可信项目和工具开放文件与终端权限。
 
 <a id="engineering"></a>
 
-## AI 如何协作
+## 工程设计
 
 **Electron · React · TypeScript · Node.js · SQLite**
 
-| 技术 | 在 Aincrad 中解决的问题 |
+Aincrad 把规划交给模型，把权限、流程状态和交付条件交给程序。这样即使模型返回了不完整的计划，工作台也能检查、回退或停止。
+
+| 关键问题 | 实现方式 |
 | :--- | :--- |
-| [多智能体编排](desktop/dispatch.cjs) | 大模型根据需求和成员专长生成 JSON 分工计划。程序校验成员身份，阻止执行者自审；计划无效时按能力规则派单。 |
-| [检索增强生成（RAG）](desktop/memory.cjs) | 将成员记忆和项目知识分开存储。按中文短语、英文词和置顶权重检索，最多选取 4 条记录补充上下文。 |
-| [工具调用与 MCP](desktop/tools.cjs) | 模型从可用目录中选择技能和工具，工作台校验选择并调用工具，接回执行结果。 |
-| [交叉审查与自动返工](desktop/contracts.cjs) | 模型负责提出问题，程序负责[核对测试证据](desktop/evidence.cjs)。修改后重新验证，避免拿上一版的通过记录交付。 |
-| [多模型路由与断点续跑](desktop/workflow.cjs) | SQLite 保存阶段产物。服务限流时，按授权切换备用服务或等待恢复，从未完成的阶段继续。 |
+| 如何避免任务派错人？ | [多智能体调度](desktop/dispatch.cjs)校验模型生成的 JSON 分工计划，检查候选成员与自审冲突；无效时按能力规则回退。 |
+| 如何控制长对话的上下文？ | [检索增强生成](desktop/memory.cjs)先区分成员与项目，再匹配中文二、三字片段和英文词，结合置顶权重选取最多 4 条记录。 |
+| 如何让模型使用工具？ | [Skills 与 MCP](desktop/tools.cjs)提供可用工具目录，工作台校验模型选择并将执行结果送回流程。 |
+| 如何确认代码真的修好了？ | [验收逻辑](desktop/evidence.cjs)核对测试证据，修订后重新验证，避免沿用旧版的通过结果。 |
+| 如何从中断处继续？ | [工作流状态机](desktop/workflow.cjs)将阶段和产物写入 SQLite，结合服务状态和授权策略恢复未完成的阶段。 |
 
-## 快速体验
+[阅读架构图与设计取舍 →](docs/architecture.md)
 
-**不配模型，先验证示例。** 在仓库根目录使用 Node.js 22.12+ 运行以下命令。它们只运行已交付的代码，不会调用 AI。
+<details>
+<summary><b>不接入 AI，运行 SeatFlow 示例</b></summary>
+
+在仓库根目录执行，需 Node.js 22.12+。这里验证的是已交付的代码，不会重新调用模型。
 
 ~~~sh
 cd examples/seatflow
@@ -65,18 +123,12 @@ node demo.mjs
 node --test
 ~~~
 
-**体验完整工作群。** 安装后在「模型服务」接入 API 或本地 Ollama，给 Asuna 和成员绑定服务。选择项目目录，新建工作群，试着发一句：
-
-> 请编辑和审查员分工，Asuna 定稿。在项目里保存一份 Markdown 发布清单，按安装、启动、回滚分组，每项写明操作和预期结果。
-
-会话和记忆保存在本机。使用外部模型时，任务和相关上下文会发送给所选服务，可能产生费用。请只授权可信项目。
+</details>
 
 <details>
-<summary>工程验证与源码运行</summary>
+<summary><b>从源码启动、测试与构建 Windows 安装包</b></summary>
 
-在 Windows、Node.js 22.22.0 下，仓库的 84 项 Node.js 测试和 SeatFlow 的 11 项示例测试分别通过。覆盖[派单与需求变更](tests/group.test.mjs)、[限流恢复](tests/flow.test.mjs)、[记忆隔离](tests/memory.test.mjs)和[浏览器验收](tests/web.test.mjs)。测试数量不代表模型准确率。
-
-在仓库根目录安装依赖并启动：
+在 Windows x64 上安装 Node.js 22.12+，然后在仓库根目录运行：
 
 ~~~powershell
 npm ci
@@ -84,13 +136,15 @@ npm test
 npm start
 ~~~
 
-构建 Windows x64 安装包还需 Python 3.11+ 和 .NET Framework 4.x 的 x64 C# 编译器。退出应用后运行：
+v1.1.0 在 Node.js 22.22.0 下通过了 84 项工作台测试和 11 项 SeatFlow 示例测试。覆盖[派单与返工](tests/group.test.mjs)、[限流恢复](tests/flow.test.mjs)、[记忆隔离](tests/memory.test.mjs)和[浏览器验收](tests/web.test.mjs)。这些数字反映工程测试结果，不代表模型准确率。
+
+构建安装包另需 Python 3.11+ 和 .NET Framework 4.x 的 x64 C# 编译器。退出应用后执行：
 
 ~~~powershell
 npm run portable
 python windows/installer.py
 ~~~
 
-产物位于 release 目录。安装包未签名，请先按[安装说明](INSTALL.md)核对 SHA-256。第三方许可见安装目录 NOTICE.txt、Electron 和 desktop/kit/LICENSES.txt。
+产物位于 release 目录。第三方许可见安装目录 NOTICE.txt、Electron 和 desktop/kit/LICENSES.txt。
 
 </details>
