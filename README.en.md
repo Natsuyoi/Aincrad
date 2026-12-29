@@ -4,7 +4,7 @@
 
 # Aincrad · A desktop workspace for AI teams
 
-**Post a request in the group chat. Asuna assigns the work, coordinates reviews, and brings back the result.**
+**One request. One team chat. From assignment to reviewed work.**
 
 <p>
   <img src="docs/team/dragon-build.gif" width="16%" alt="GPT Dragon building a model">
@@ -22,74 +22,59 @@
 
 </div>
 
-**Aincrad is a multi-agent workspace for Windows.** Bring model APIs, installed AI clients, and local Ollama models into one project. Asuna, the default coordinator, turns a request into a plan, tracks revisions, and returns the result to the original conversation.
-
-Handoffs are where details get lost. Which patch did the reviewer see? Did the author address the last objection? Were the tests run again? Aincrad keeps **the request, intermediate work, review comments, and verification results** in one task record. Read the result first and expand the history when you need the evidence.
+Aincrad is a multi-agent workspace for Windows. Bring APIs, CLI assistants, and local models into one chat. **One member builds, another reviews, and Asuna follows up on revisions.** Read the final answer or expand the history to inspect changes and test results.
 
 [Watch a real task](#case) · [Follow the workflow](#workflow) · [Connect models](#models) · [Explore the design](#engineering)
 
 <a id="case"></a>
 
-## Pulse · Why did deployment come before testing?
+## A cross-model code review in 16 seconds · Pulse
 
-The scheduler trusted input order. Put deployment first and it would run ahead of its prerequisites. All three original tests passed.
+**All three original tests passed, yet deployment came before testing.** Pulse grouped tasks by input order instead of dependencies. It produces execution plans, not live deployments.
 
 ![16-second walkthrough of planning, code changes, review, additional tests, and delivery](docs/pulse.gif)
 
-**Correct plan:** build → test and lint in parallel → deploy. Pulse plans batches; it does not deploy services.
-
-Asuna assigned development, test design, and review by specialty. Codex implemented Kahn’s algorithm and the first 10 tests passed. The two-round review called for a missing case. DeepSeek Harness asked whether two independent tasks would stay in one batch. Codex added assertions for both input orders. After re-review, Asuna wrote three files back and verified their contents.
-
-| Check | Result |
+| Stage | What the team did |
 | :--- | :--- |
-| Same regression suite | 7 failures before the fix → all 11 tests passed afterward |
-| Independent check after delivery | A DFS oracle checked every directed graph on four labeled vertices without self-loops: 543 DAGs scheduled correctly and 3,553 cyclic graphs rejected. |
+| Plan and fix | Asuna assigned development, testing, and review. Codex implemented a topological sort: build first, test and lint in parallel, then deploy. |
+| Independent review | Ten tests passed. DeepSeek Harness raised a question before the second round: if two independent tasks swap input order, will they still share a batch and retain the new order? |
+| Revise and deliver | Codex added assertions for both orders. After review, Asuna wrote three files and read them back. |
 
-[Scheduler](examples/pulse/schedule.mjs) · [Regression tests](examples/pulse/schedule.regression.test.mjs) · [Independent verifier](examples/pulse/exhaustive.mjs) · [Run locally](#pulse-run)
+**The same suite caught seven failures before the fix and passed 11/11 afterward.** A separate DFS verifier checked all 4,096 directed graphs without self-loops on four labeled vertices: 543 DAGs were batched correctly and all 3,553 cyclic graphs were rejected.
 
 *16-second edit of real workspace captures, code excerpts, and verification results. Asuna, QA, and development used Codex. DeepSeek Harness reviewed the changes using local Qwen via Ollama.*
 
-<a id="workflow"></a>
+[Scheduler](examples/pulse/schedule.mjs) · [Regression tests](examples/pulse/schedule.regression.test.mjs) · [Independent verifier](examples/pulse/exhaustive.mjs) · [Run locally](#pulse-run)
 
-## From request to acceptance
-
-**01　Set the scope.** Use a private chat or group conversation to discuss an idea. For file changes, choose a project folder and define what may change and what success looks like. The folder sets the working location; permissions control available operations.
-
-**02　Assign roles.** Asuna proposes a plan based on the request and the skills of available members. Each member can have a role, persona, and model. The dispatcher checks group membership and prevents the author from reviewing their own work. One model can play several roles; cross-model review requires different models.
-
-**03　Run and verify.** Document tasks pass drafts and feedback between members. For code tasks, the workspace recognizes project signals for React, Vue, FastAPI, and Django. In supported environments it can run tests or browser checks on a working copy. Compare the Git diff with the latest test evidence.
-
-**04　Revise or deliver.** When a reviewer finds a gap, the author revises the work and submits it again. Missing permissions, rate limits, and unclear verdicts are recorded. Depending on the issue and policy, the workflow pauses, waits, or uses a fallback. The result appears in the original group with the activity log collapsed.
-
-### Three places to work
-
-| Area | What it contains | When to use it |
-| :--- | :--- | :--- |
-| Projects and conversations | Folders, pinned chats, archives, and restored threads | Switch projects or pick up a previous discussion. |
-| Group chat | Active speaker, task stage, review trail, and Tab suggestions | Find a blocker or provide the next instruction. |
-| Team and memory | Roles, models, avatars, Markdown personas, member memory, and project knowledge | Keep personal preferences with one member and share conventions across a project. |
+<a id="pulse-run"></a>
 
 <details>
-<summary><b>Try it: add a regression test to an existing project</b></summary>
+<summary><b>Run Pulse without an AI account</b></summary>
 
-Select a test project, connect a service capable of development tasks, and send:
+From the repository root, use Node.js 22.12 or later. This tests the delivered code without calling a model.
 
-> Reproduce the duplicate registration bug. Add a failing test before making the smallest fix. Ask another member to check zero capacity, duplicates, and waitlist order. Report changed files, test commands, and results. Leave unrelated files alone.
-
-Check that the new test failed before the fix and passed afterward, that waitlist order stayed intact, and that the diff contains no unrelated changes. Missing dependencies or permissions should be reported as gaps in verification.
+~~~sh
+cd examples/pulse
+node demo.mjs
+node --test
+node exhaustive.mjs
+~~~
 
 </details>
 
-## What can the team do?
+<a id="workflow"></a>
 
-| Your goal | How the team works |
+## Choose a starting point
+
+| Goal | In the workspace |
 | :--- | :--- |
-| Change an existing project | Identify the project structure, edit and test a working copy, then inspect the Git diff and acceptance results. |
-| Draft an announcement | An editor writes the draft, a reviewer checks dates, locations, and constraints, and Asuna delivers a [Markdown document](docs/event-notice.md). |
-| Find gaps in a plan | A reviewer raises a concrete counterexample. The author revises the draft and sends it back for review. An ambiguous verdict does not count as approval. |
-| Resume interrupted work | Retrieve relevant decisions from member memory and project knowledge. When a service hits a rate limit, use an authorized fallback or wait for recovery. |
+| Try a team with one model | [Connect one service](#models) to Asuna and share it across roles. Assign a separate reviewer model when you want a second perspective. |
+| Change existing code | Select a project, limit the scope, and define acceptance criteria. Inspect test output and the Git diff from the working copy before writing back. |
+| Draft a document | Ask one member to draft and another to check the facts. Collect the [final document](docs/event-notice.md) in chat. |
+| Resume a project | Press Tab to accept the next suggestion. Keep preferences in member memory and shared decisions in project knowledge. |
 
-### What happens when a reviewer sends work back?
+<details>
+<summary>Watch the interface demo · How a reviewer spotted a duplicate cancellation</summary>
 
 The team was asked to check concurrent bookings and seat availability after cancellation. The first draft covered both. The reviewer spotted another case: **if someone clicks Cancel twice, does the system return two seats?**
 
@@ -98,6 +83,8 @@ The team was asked to check concurrent bookings and seat availability after canc
 *18 seconds · v1.1.0 walkthrough. The desktop app runs the actual workflow with [scripted model responses](tests/smoke.cjs) so the revision cycle is reproducible.*
 
 [Final delivery](docs/flow.png) · [Review history](docs/review.png) · [Document workflow](docs/aincrad-workflow.gif)
+
+</details>
 
 <a id="start"></a>
 
@@ -111,7 +98,7 @@ The team was asked to check concurrent bookings and seat availability after canc
 
 Try this prompt:
 
-> Write a launch checklist for a registration system. Have one person draft it and another look for counterexamples. Include an action and expected result for each item. Asuna, post the final checklist here.
+> Uploads will pause on Friday from 16:00 to 16:30. Downloads are unaffected. Draft a maintenance notice in under 50 words. Have another member check the timing and scope, then post the final copy here.
 
 <a id="models"></a>
 
@@ -156,22 +143,6 @@ The model proposes a plan. The application enforces permissions, tracks progress
 | What happens after an interruption? | The [workflow engine](desktop/workflow.cjs) saves stages and outputs in SQLite and resumes unfinished work according to service availability and permissions. |
 
 [Architecture diagram and trade-offs (中文) →](docs/architecture.md)
-
-<a id="pulse-run"></a>
-
-<details>
-<summary><b>Run Pulse without an AI account</b></summary>
-
-From the repository root, use Node.js 22.12 or later. This tests the delivered code without calling a model.
-
-~~~sh
-cd examples/pulse
-node demo.mjs
-node --test
-node exhaustive.mjs
-~~~
-
-</details>
 
 <details>
 <summary><b>Run from source, test, and build the Windows installer</b></summary>
