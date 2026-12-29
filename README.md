@@ -2,7 +2,7 @@
 
 **在一个工作群里提出需求，查看 AI 如何分工、复核，最后拿到保存在本地项目中的成果。**
 
-[下载 Windows x64 版](https://github.com/Natsuyoi/Aincrad/releases/tag/v1.0.11) · [安装与卸载](INSTALL.md) · [工程设计](#engineering) · [测试与验收](#validation)
+[下载 Windows x64 安装向导 R2](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.11/Aincrad-1.0.11-Setup-R2.exe) · [SHA-256 校验清单](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.11/SHA256SUMS.txt) · [安装与卸载](INSTALL.md) · [工程设计](#engineering) · [测试与验收](#validation)
 
 ## 33 秒实录：让两个 AI 工具修复报名超员
 
@@ -103,6 +103,9 @@ v1.0.11 发布构建中，**77 项 Node.js 自动化测试通过，0 失败、0 
 
 ## 快速上手
 
+[下载 Windows x64 安装向导 R2](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.11/Aincrad-1.0.11-Setup-R2.exe) · [SHA-256 校验清单](https://github.com/Natsuyoi/Aincrad/releases/download/v1.0.11/SHA256SUMS.txt)
+
+双击安装包，在「安装位置」直接输入路径或点击「浏览…」选择文件夹，例如 `D:\Apps\Aincrad`。确认路径后点击「开始安装」。 请使用新的或空的本地目录。安装包未签名，运行前请按[安装说明](INSTALL.md)校验。
 
 1. 打开「模型服务 → ＋」。添加兼容的 API，或选择已启动的本地 Ollama 并填写已安装的模型 ID。使用云服务可能产生费用。
 2. 给默认助理 Asuna 绑定模型。新建项目，选择一个空的本地目录。添加成员并建立工作群，指定调度员。
