@@ -11,7 +11,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  function silence(){paused=null;offset=0;if(output){output.onended=null;output.stop();output.disconnect();output=null}}
  function release(){
  if(dead)return
- dead=true;revision++;silence();watch?.();clearTimeout(clock)
+ dead=true;queued.length=0;revision++;silence();watch?.();clearTimeout(clock)
  if(node){node.onaudioprocess=null;node.disconnect()}
  input?.disconnect();stream?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{})
  frames=[];preroll=[];window.removeEventListener('blur',lost)
@@ -27,11 +27,12 @@ export function duplex({phase,note,heard,end,terms=[]}){
  function discard(){silence();note('')
  desk.call('barge').catch(lost)
  }
- async function respond(id,pcm){
+ const queued=[]
+ async function respond(id,pcm,recognized){
  if(!current(id))return
  if(turns>=8){end('本次已完成 8 轮');return}
  phase('decode')
- const text=rewrite(await desk.call('decodePCM',pcm),terms).trim()
+ const text=rewrite(recognized??await desk.call('decodePCM',pcm),terms).trim()
  if(!current(id))return
  if(!text){
   if(output)return // deferred noise must not stop playback that has since started
@@ -44,9 +45,18 @@ export function duplex({phase,note,heard,end,terms=[]}){
  heard(text);phase('chat')
  generating=true
  let r
- try{r=await desk.call('localChat',{text,voice:true,loop:true,duplex:true})}
+ let next=''
+ try{
+  r=await desk.call('localChat',{text,voice:true,loop:true,duplex:true})
+  // The Windows worker is now free. Decode before starting stale audio.
+  while(current(id)&&queued.length){
+   const extra=await desk.call('decodePCM',queued.shift()).catch(()=>'')
+   if(extra?.trim())next=extra
+  }
+ }
  finally{generating=false}
  if(!current(id))return
+ if(next){turns++;return respond(id,null,next)}
  note(r.text);turns++
  if(!r.audio?.[0]?.length){end('语音合成不可用，已停止收音');return}
  const buf=await ctx.decodeAudioData(new Uint8Array(r.audio[0]).buffer)
@@ -87,6 +97,10 @@ export function duplex({phase,note,heard,end,terms=[]}){
  const pcm=new Int16Array(frames.length*512)
  frames.forEach((f,k)=>{for(let m=0;m<f.length;m++)pcm[k*512+m]=Math.round(Math.min(1,Math.max(-1,f[m]))*32767)})
  frames=[];quiet=0
+ if(generating){
+  if(queued.length>=8)queued.shift()
+  queued.push(pcm);return
+ }
  const id=revision
  chain=chain.then(()=>respond(id,pcm)).catch(()=>{if(current(id))end('对话已停止，请检查识别组件和模型服务')})
  }
