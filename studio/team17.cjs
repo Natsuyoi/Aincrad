@@ -43,7 +43,7 @@ async function pet(text,signal,local=false,context=null,custom=null,onPart=null)
   method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({model:process.env.AINCRAD_LOCAL_MODEL,stream:!!onPart,keep_alive:context?180:0,think:false,
     options:{num_predict:onPart?56:context?48:160,...(context&&!onPart?{stop:["。"]}:{}),num_thread:2},
-    messages:[{role:'system',content:(custom||'你是 Asuna。简洁回答，区分建议与已执行的操作。')+(onPart?'\n语音模式：先用十字左右说完整结论，再用一句简短中文补充，最多两句，不列举，不使用 Markdown。':context?'\n当前是实时语音对话，用自然中文简短回答，只说一句完整的话，最多二十个字，直接回答重点，不列举，不使用 Markdown。':'')},...(context||[]),{role:'user',content:text.trim()}]})
+    messages:[{role:'system',content:(custom||'你是 Asuna。简洁回答，区分建议与已执行的操作。')+(onPart?'\n语音模式：先用六到十个字说结论并加句号，再用一句简短中文补充，最多两句，不列举，不使用 Markdown。':context?'\n当前是实时语音对话，用自然中文简短回答，只说一句完整的话，最多二十个字，直接回答重点，不列举，不使用 Markdown。':'')},...(context||[]),{role:'user',content:text.trim()}]})
  })
  if(!res.ok)throw Error('local offline')
  if(onPart)return readVoice(res.body,signal,onPart)
@@ -81,4 +81,15 @@ async function readVoice(body,signal,onPart){
  }
  throw Error('voice stream incomplete')
 }
-module.exports={choose,create,health,pet}
+let warmRequest,warmAt=0
+function warmLocal(){
+ if(!process.env.AINCRAD_LOCAL_MODEL)return Promise.resolve(false)
+ if(warmAt&&performance.now()-warmAt<90000)return Promise.resolve(true)
+ if(!warmRequest)warmRequest=fetch('http://127.0.0.1:11434/api/chat',{
+  method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({model:process.env.AINCRAD_LOCAL_MODEL,messages:[{role:'user',content:'就绪'}],options:{num_predict:1,num_thread:2},think:false,keep_alive:180,stream:false})
+ }).then(async res=>{const data=await res.json();return res.ok&&data.done===true&&data.model===process.env.AINCRAD_LOCAL_MODEL}).then(ok=>{if(ok)warmAt=performance.now();return ok}).catch(()=>false).finally(()=>{warmRequest=null})
+ return warmRequest
+}
+module.exports={choose,create,health,pet,warmLocal}

@@ -355,6 +355,7 @@ async function handle(op,v,internal=false,owner=win){
  }
  if(op==='talkBegin'){
   if(!windows.has(owner)||dialogue||petBusy||(!test&&!owner.isFocused()))throw Error('当前不能开始对话')
+  void team17.warmLocal()
   dialogue={owner,plays:0,cuts:0,history:[],rounds:0,timer:setTimeout(()=>stopDialogue(owner),300000)}
   return true
  }

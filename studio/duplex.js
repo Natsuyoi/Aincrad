@@ -52,7 +52,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
   // The Windows worker is now free. Decode before starting stale audio.
   while(current(id)&&queued.length){
    const extra=await desk.call('decodePCM',queued.shift()).catch(()=>'')
-   if(!extra?.trim())continue
+   if(!extra?.trim()||(!next&&rewrite(extra,terms).trim()===text))continue
    if(/^(请)?(结束对话|停止对话|退出对话|再见)[。！.!？?]*$/.test(extra.trim())){next=extra.trim();queued.length=0;break}
    next=(next+' '+extra.trim()).trim()
    if(next.length>=1000)break
@@ -86,6 +86,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  desk.call('heardReply').catch(lost);phase('mic');last=performance.now()
  if(turns>=8)end('本次已完成 8 轮')}
  phase('speak');player.start(0,offset)
+ if(probe&&part&&!offset)desk.call('probeEvent','tailPlaying')
  if(probe&&!offset&&!part)desk.call('probeEvent','playing')
  if(fixture&&!second){const id=revision;second=true;setTimeout(()=>{if(current(id))sample(1).catch(lost)},130)}
  }
