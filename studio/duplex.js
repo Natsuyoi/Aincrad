@@ -5,10 +5,11 @@ import {rewrite} from './wordsB1'
 // A single continuous, echo-cancelled capture feeds both segmentation and interruption.
 export function duplex({phase,note,heard,end,terms=[]}){
  let lastMeter=0,dead=false,stream,ctx,node,input,output,revision=0,chain=Promise.resolve(),watch,clock,last=performance.now()
+ let tail=null,waiting=false,part=false
  let generating=false,paused=null,offset=0,began=0,cut=false
  let preroll=[],frames=[],loud=0,quiet=0,floor=.0006,turns=0,fixture=false,probe=false,second=false
  const current=id=>!dead&&id===revision
- function silence(){paused=null;offset=0;if(output){output.onended=null;output.stop();output.disconnect();output=null}}
+ function silence(){tail=null;waiting=false;part=false;paused=null;offset=0;if(output){output.onended=null;output.stop();output.disconnect();output=null}}
  function release(){
  if(dead)return
  dead=true;queued.length=0;revision++;silence();watch?.();clearTimeout(clock)
@@ -21,7 +22,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  revision++
  if(output){
  paused=output.buffer;offset+=Math.max(0,ctx.currentTime-began);output.onended=null;output.stop();output.disconnect();output=null;cut=true
- }else if(!paused)desk.call('barge').catch(lost)
+ }else if(!paused&&!waiting)desk.call('barge').catch(lost)
  phase('mic')
  }
  function discard(){silence();note('')
@@ -35,7 +36,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  const text=rewrite(recognized??await desk.call('decodePCM',pcm),terms).trim()
  if(!current(id))return
  if(!text){
-  if(output)return // deferred noise must not stop playback that has since started
+  if(output||waiting)return // deferred noise must not stop playback that has since started
   if(paused&&offset<paused.duration){play(paused);return}
   silence();cut=false;phase('mic');return
  }
@@ -64,17 +65,28 @@ export function duplex({phase,note,heard,end,terms=[]}){
  if(!r.audio?.[0]?.length){end('语音合成不可用，已停止收音');return}
  const buf=await ctx.decodeAudioData(new Uint8Array(r.audio[0]).buffer)
  if(!current(id))return
+ if(r.more)tail=desk.call('voiceNext',r.round).then(bytes=>bytes?.length&&!dead?ctx.decodeAudioData(new Uint8Array(bytes).buffer):null).catch(()=>null)
  play(buf)
  }
  function play(buf){
  paused=null;began=ctx.currentTime
  const player=ctx.createBufferSource()
  output=player;player.buffer=buf;player.connect(ctx.destination)
- player.onended=()=>{if(output!==player||dead)return;output=null;offset=0;cut=false;player.disconnect()
+ player.onended=async()=>{if(output!==player||dead)return;output=null;offset=0;cut=false;player.disconnect()
+ if(tail){
+  const promise=tail
+  waiting=true
+  const next=await promise
+  if(dead||tail!==promise||!waiting)return
+  tail=null;waiting=false
+  if(next){part=true;play(next);return}
+  end('后续语音合成失败');return
+ }
+ part=false
  desk.call('heardReply').catch(lost);phase('mic');last=performance.now()
  if(turns>=8)end('本次已完成 8 轮')}
  phase('speak');player.start(0,offset)
- if(probe&&!offset)desk.call('probeEvent','playing')
+ if(probe&&!offset&&!part)desk.call('probeEvent','playing')
  if(fixture&&!second){const id=revision;second=true;setTimeout(()=>{if(current(id))sample(1).catch(lost)},130)}
  }
  function accept(chunk){

@@ -37,18 +37,48 @@ function choose(people,services,goal){
  return team
 }
 const health=async()=>!!process.env.AINCRAD_LOCAL_MODEL
-async function pet(text,signal,local=false,context=null,custom=null){
+async function pet(text,signal,local=false,context=null,custom=null,onPart=null){
  if(!await health())throw Error('请先设置 AINCRAD_LOCAL_MODEL')
  const res=await fetch('http://127.0.0.1:11434/api/chat',{
   method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({model:process.env.AINCRAD_LOCAL_MODEL,stream:false,keep_alive:context?30:0,think:false,
-    options:{num_predict:context?48:160,...(context?{stop:["。"]}:{}),num_thread:2},
-    messages:[{role:'system',content:(custom||'你是 Asuna。简洁回答，区分建议与已执行的操作。')+(context?'\n当前是实时语音对话，用自然中文简短回答，只说一句完整的话，最多二十个字，直接回答重点，不列举，不使用 Markdown。':'')},...(context||[]),{role:'user',content:text.trim()}]})
+  body:JSON.stringify({model:process.env.AINCRAD_LOCAL_MODEL,stream:!!onPart,keep_alive:context?180:0,think:false,
+    options:{num_predict:onPart?56:context?48:160,...(context&&!onPart?{stop:["。"]}:{}),num_thread:2},
+    messages:[{role:'system',content:(custom||'你是 Asuna。简洁回答，区分建议与已执行的操作。')+(onPart?'\n语音模式：先用十字左右说完整结论，再用一句简短中文补充，最多两句，不列举，不使用 Markdown。':context?'\n当前是实时语音对话，用自然中文简短回答，只说一句完整的话，最多二十个字，直接回答重点，不列举，不使用 Markdown。':'')},...(context||[]),{role:'user',content:text.trim()}]})
  })
  if(!res.ok)throw Error('local offline')
+ if(onPart)return readVoice(res.body,signal,onPart)
  const data=await res.json(),reply=data.message?.content?.trim()
  if(!data.done||!reply||data.model!==process.env.AINCRAD_LOCAL_MODEL)throw Error('empty')
  return {text:context&&data.done_reason==="stop"&&!/[。！？.!?]$/.test(reply)?reply+"。":reply,audio:[],model:data.model,tokens:data.eval_count}
 
+}
+async function readVoice(body,signal,onPart){
+ let inbox='',text='',first='',tokens=0
+ const decoder=new TextDecoder()
+ for await(const bytes of body){
+  signal.throwIfAborted()
+  inbox+=decoder.decode(bytes,{stream:true})
+  if(inbox.length>131072)throw Error('voice frame')
+  let pos
+  while((pos=inbox.indexOf('\n'))>=0){
+   const line=inbox.slice(0,pos).trim();inbox=inbox.slice(pos+1)
+   if(!line)continue
+   const data=JSON.parse(line)
+   if(data.error||data.model!==process.env.AINCRAD_LOCAL_MODEL)throw Error('voice model')
+   text+=data.message?.content||''
+   if(text.length>320)throw Error('voice length')
+   const split=text.trimStart().match(/^.{4,42}?[。！？；，！\n]/u)
+   if(!first&&split&&/[\p{L}\p{N}]/u.test(split[0])){
+    first=split[0].trim()
+    onPart(first)
+   }
+   if(data.done){
+    const reply=text.trim()
+    if(!reply)throw Error('empty')
+    return {text:reply,audio:[],model:data.model,tokens:data.eval_count,tail:first?reply.slice(first.length).trim():''}
+   }
+  }
+ }
+ throw Error('voice stream incomplete')
 }
 module.exports={choose,create,health,pet}

@@ -9,7 +9,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  const [w,W]=useState(null),[doc,D]=useState(null),[text,T]=useState(''),[filter,F]=useState(''),[out,O]=useState(''),[busy,B]=useState(false),[pair,P]=useState(['','']),[err,E]=useState('')
  const [status,setStatus]=useState(null),[query,Query]=useState(''),[exits,Exits]=useState({})
  function refreshGit(filter=query,page=0){job(async()=>{const next=await call('status',{id:w.id,filter,page});Query(filter);setStatus(next)})}
- const tools=useRef({})
+ const tools=useRef({}),restarts=useRef({})
  const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
  useEffect(()=>{call('open',target).then(W).catch(e=>E(e.message))},[])
  useEffect(()=>{if(w)return ()=>{call('dispose',{id:w.id}).catch(()=>{})}},[w])
@@ -53,9 +53,9 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  return <div className="wb6" role="dialog" aria-label="开发工作区">
  <header><button className="files16" onClick={()=>showFiles(!filesOpen)} aria-expanded={filesOpen}>文件</button>{switcher}<button aria-expanded={!!status} data-git21="" title={w?.dir} disabled={busy||!w} onClick={()=>status?setStatus(null):refreshGit('')}>Git · {w?.head||'…'}</button>
  {status&&<section data-git-panel="" aria-label="Git 本地变更" className="gitPanel21">
- <div className="row"><strong>本地变更 · {status.count}</strong><div className="grow"/><button disabled={busy} onClick={()=>refreshGit()}>刷新</button><button onClick={()=>setStatus(null)}>关闭</button></div>
+ <div className="row"><strong>本地变更 · {status.count}</strong><div className="grow"/><button disabled={busy} onClick={()=>refreshGit(query,status.filter===query?status.page:0)}>刷新</button><button title={w.dir} data-copy7="" onClick={()=>navigator.clipboard.writeText(w.dir).catch(()=>E('无法复制当前工作树路径'))}>复制路径</button><button onClick={()=>setStatus(null)}>关闭</button></div>
  {status.matched>60&&<div className="row" data-pages6=""><button disabled={busy||!status.page} onClick={()=>refreshGit(status.filter,status.page-1)}>上一页</button><small>{status.page*60+1}–{status.page*60+status.items.length} / {status.matched}</small><button disabled={busy||(status.page+1)*60>=status.matched} onClick={()=>refreshGit(status.filter,status.page+1)}>下一页</button></div>}
- <small title={w.dir}>{target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'} · {status.label} · {status.head}{status.tracking&&(" ↑"+status.tracking.ahead+" ↓"+status.tracking.behind)}</small>
+ <small title={w.dir} data-tree7="">{target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'} · {status.label} · {status.head}{status.tracking&&(" ↑"+status.tracking.ahead+" ↓"+status.tracking.behind)}</small>
  {!!status.count&&<form className="row gitFind5" onSubmit={e=>{e.preventDefault();refreshGit()}}><input className="grow" aria-label="筛选变更路径" placeholder="按路径筛选全部变更" value={query} maxLength={128} onChange={e=>Query(e.target.value)}/><button disabled={busy}>筛选</button>{(query||status.filter)&&<button type="button" disabled={busy} onClick={()=>refreshGit('')}>清除</button>}</form>}
  {status.filter&&<small data-matched5="">匹配 {status.matched} 项</small>}
  {!status.count&&<p>工作树干净</p>}
@@ -75,6 +75,13 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10">{assistant&&<button data-agent12="" className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Asuna</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
  {slots.map(i=><button key={i} title={w.dir} data-slot={i} className={slot===i?'tint':''} onClick={()=>Slot(i)} onAuxClick={event=>{if(event.button===1&&exits[i]!=null&&!busy)job(()=>stop(i))}}>{tools.current[i]==='PowerShell'?'终端':tools.current[i]} {i+1}{exits[i]!=null&&(" · 退出 "+exits[i])}</button>)}
  <button data-add10="" disabled={busy||slots.length===4} title="新建 PowerShell" onClick={()=>job(add)}><TerminalSquare/>终端</button><select aria-label="启动 CLI" data-cli111="" disabled={busy||slots.length===4} value="" onChange={e=>{const k=e.target.value;if(k)job(()=>add(k))}}><option value="">CLI</option><option>Codex</option><option value="DeepSeek Harness">DSH · 官方</option><option>DSH · Ollama</option>{models.filter(m=>m.startsWith('API · ')).map(m=><option key={m}>{'DSH → '+m}</option>)}</select><div className="grow"/>
+ {slot>=0&&exits[slot]!=null&&<button disabled={busy} data-restart7="" title={w.dir} onClick={()=>job(async()=>{
+ const tool=tools.current[slot]
+ await call('stop',{id:w.id,slot})
+ try{await call('start',{id:w.id,slot,tool})}
+ catch(err){Slots(a=>a.filter(k=>k!==slot));Slot(-1);throw err}
+ Exits(prev=>({...prev,[slot]:undefined}));restarts.current[slot]=(restarts.current[slot]||0)+1
+ })}>重启终端</button>}
  {slot>=0&&<button disabled={busy} onClick={()=>job(stop)}>{exits[slot]!=null?'关闭标签':'结束终端'}</button>}</header>
  {assistant&&<div className="dock12" hidden={slot!==-2}>{React.cloneElement(assistant,{local:a=>{
  if(busy||loading||url&&a!=='diff')throw Error('请先结束当前操作或预览')
@@ -82,7 +89,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  action(a)
  }})}</div>}
  {slot===-1&&<pre className="term6">{out||w.dir}</pre>}
- {slots.map(i=><Terminal key={i} id={w.id} slot={i} report={code=>Exits(prev=>({...prev,[i]:code}))} active={slot===i} error={E}/>)}
+ {slots.map(i=><Terminal key={i+':'+(restarts.current[i]||0)} id={w.id} slot={i} report={code=>Exits(prev=>({...prev,[i]:code}))} active={slot===i} error={E}/>)}
  </div></div>}</div>
 }
 function Terminal({id,slot,active,error,report}){

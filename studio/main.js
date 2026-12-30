@@ -330,7 +330,7 @@ async function handle(op,v,internal=false,owner=win){
  if(op==='barge'||op==='heardReply'||op==='decodePCM'){
   if(dialogue?.owner!==owner)throw Error('未开启对话')
   if(op==='barge'){
-   dialogue.pending=null
+   dialogue.pending=null;dialogue.tail=null
    if(turn24?.owner===owner)turn24.abort.abort()
    localPet.stop(owner);return true
   }
@@ -343,6 +343,15 @@ async function handle(op,v,internal=false,owner=win){
   if(typeof text!=='string')throw Error('识别失败')
   if(test)console.log('decoded nonempty',!!text)
   return text
+ }
+ if(op==='voiceNext'){
+  const active=dialogue
+  if(!active||active.owner!==owner||!active.tail||active.rounds!==v)return null
+  const task=active.tail;active.tail=null
+  const data=await task
+  if(dialogue!==active||active.rounds!==v)return null
+  if(test)console.log('probe tail',!data&&!active.pending?'cancelled':!!data)
+  return data
  }
  if(op==='talkBegin'){
   if(!windows.has(owner)||dialogue||petBusy||(!test&&!owner.isFocused()))throw Error('当前不能开始对话')
@@ -374,9 +383,26 @@ async function handle(op,v,internal=false,owner=win){
   const abort=new AbortController(),cancel=()=>abort.abort()
   turn24={owner,abort};owner.once('closed',cancel);notify24({kind:'busy',value:true})
   try{
-   const response=await team17.pet(v,AbortSignal.any([abort.signal,AbortSignal.timeout(165000)]),local,active?.history,role.a)
+   let early
+   const speech=phrase=>localPet.speak(owner,phrase.slice(0,160),abort.signal).catch(()=>null)
+   const begin=voice&&duplex&&active?phrase=>{
+    if(test)console.log('probe synthesizing')
+    early=speech(phrase)
+   }:null
+   const response=await team17.pet(v,AbortSignal.any([abort.signal,AbortSignal.timeout(165000)]),local,active?.history,role.a,begin)
    if(voice){
-    try{response.audio=[await localPet.speak(owner,response.text.slice(0,160),abort.signal)]}catch{}
+    if(test&&duplex&&!early)console.log('probe synthesizing')
+    let audio=await (early||speech(response.text))
+    abort.signal.throwIfAborted()
+    if(!audio&&early){audio=await speech(response.text);response.tail=''}
+    if(audio)response.audio=[audio]
+    else if(test&&duplex)console.log('probe synthesisFailed')
+    if(active&&dialogue===active&&audio&&response.tail&&/[\p{L}\p{N}]/u.test(response.tail)){
+     active.tail=speech(response.tail)
+     response.more=true
+     if(test)console.log('probe first segment ready')
+    }
+    delete response.tail
    }
    if(local&&test)console.log('private local',response.model,response.tokens,'audio',response.audio[0]?.length)
    abort.signal.throwIfAborted()
@@ -650,7 +676,7 @@ app.whenReady().then(async()=>{
  ipcMain.handle('studio',(e,op,v)=>{
   const w=BrowserWindow.fromWebContents(e.sender)
   if(!w||!windows.has(w)||w.isDestroyed()||e.sender.isDestroyed()||e.senderFrame!==e.sender.mainFrame)return
-  if(windows.get(w).compact&&!['decodePCM','barge','heardReply','probeEvent','samplePCM','micDevices','talkBegin','talkEnd','localReady','localChat','petChat','petHealth','petHome','petStop','dictate24','petSummary','petPin','petRead'].includes(op))throw Error('请在工作台操作')
+  if(windows.get(w).compact&&!['voiceNext','decodePCM','barge','heardReply','probeEvent','samplePCM','micDevices','talkBegin','talkEnd','localReady','localChat','petChat','petHealth','petHome','petStop','dictate24','petSummary','petPin','petRead'].includes(op))throw Error('请在工作台操作')
   return handle(op,v,false,w)
  })
  const discovery=scan()
