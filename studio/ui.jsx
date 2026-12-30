@@ -315,7 +315,7 @@ function App(){
  side16(false)
  P('')
  if(!b){focusBench(null);return}
- const key=b.task||b.project
+ const key=b.task||(b.lane?b.project+':lane:'+b.lane:b.project)
  Spaces(prev=>prev.some(x=>x.key===key)?prev:[...prev,{...b,key}]);focusBench(key)
  }
  function closeBench(key){Spaces(a=>a.filter(x=>x.key!==key));focusBench(null)}
@@ -412,7 +412,7 @@ function App(){
  }
  function drop(e,project){e.preventDefault();const thread=e.dataTransfer.getData('text/aincrad');if(recent.some(j=>j.thread===thread)){api('thread.move',{thread,project});L({...fold,[project]:false})}}
  const project=s.projects.find(p=>p.id===repo)
- const workspaceName=b=>(s.projects.find(p=>p.id===b.project)?.name||'工作区')+(b.task?' · '+(s.tasks.find(j=>j.id===b.task)?.title||'交付'):'')
+ const workspaceName=b=>(s.projects.find(p=>p.id===b.project)?.name||'工作区')+(b.lane?' · 副本 '+b.lane:'')+(b.task?' · '+(s.tasks.find(j=>j.id===b.task)?.title||'交付'):'')
  function commands(){
   const ops=[
    [SquarePen,'新建会话',()=>jump(),'Ctrl N'],
@@ -442,7 +442,7 @@ function App(){
  const replayRow=s.tasks.find(x=>x.id===replayId)
  const pending19=s.hub19?.pending?.[0]
  return <div className="app">{welcome&&!pending19&&<Welcome4 finish={proceed} count={s.models.length} mode={mode} choose={F}/>}{replayRow&&!pending19&&<Replay21 key={replayId} row={replayRow} close={()=>Replay('')}/>}{pending19&&<Approval19 key={pending19.id} item={pending19} name={names[pending19.member]}/>} {palette&&<Palette items={commands()} dismiss={()=>PaletteOpen(false)}/>}{nav&&<aside className="side" style={{width}}>
- <div className="brand"><img alt="" className="logo" src="avatars/a.svg"/>Aincrad<small title="Aincrad 2.0 · 社区版">社区版</small><button className="helpB4" title="快速入门" onClick={()=>guide(true)}>?</button></div>
+ <div className="brand"><img alt="" className="logo" src="avatars/a.svg"/>Aincrad<small title="Aincrad 2.1 预览 · 社区版">社区版</small><button className="helpB4" title="快速入门" onClick={()=>guide(true)}>?</button></div>
  {[[SquarePen,'新建会话',()=>jump(),'Ctrl N'],[Search,'命令与搜索',()=>PaletteOpen(true),'Ctrl K'],[Clock3,'任务',()=>toggle('任务'),s.office22?.length?'待审批':hot.length||''],[Users,'团队',()=>toggle('团队')],[Box,'扩展',()=>toggle('扩展')],[BookOpen,'记忆',()=>{U('');S(who);toggle('记忆')}]].map(([Icon,label,act,h])=><button data-nav18={label} key={label} className={panel===label?'sel':''} onClick={act}><Icon/>{label}<small>{h}</small></button>)}
  <div className="grow scroll">
  <label className="row">项目<div className="grow"/><button title="添加项目" onClick={add}><Plus/></button></label>
@@ -468,7 +468,7 @@ function App(){
  {bench?<button data-pair16="" className={paired?'tint':''} title="聊天与开发并排" onClick={pair16}><Columns2/></button>:<button className={view.length>1?'tint':''} title="分屏" onClick={divide}><Columns2/><span className="layoutLabel">分屏</span></button>}</header>
  <div inert={!!bench&&!paired} style={bench&&!paired?{display:'none'}:undefined} className={'panes '+(view.length>1?'split ':'')+(vertical?'vertical':'')}>{view.map((k,i)=><React.Fragment key={k}>{i===1&&<Seam kind="chats" axis={vertical?'y':'x'} ratio={chatSize} set={setChat}/>}<Pane key={k} {...{s,notice,P,U,S,openFork}} tab={find(k)} split={view.length>1} focused={focus===k} focus={()=>{if(focus!==k)show(k)}} close={()=>H(p=>({...p,focus:p.view.find(x=>x!==k),view:p.view.filter(x=>x!==k)}))}/></React.Fragment>)}</div>
  {paired&&<Seam kind="pair" ratio={pairSize} set={setPair} reset={.36}/>}
- {spaces.map(b=><div key={b.key} hidden={bench!==b.key}><Bench assistant={b.project&&!b.task?<Agent12 s={s} project={b.project} jump={j=>{focusBench(null);jump(j)}}/>:null} models={s.models} target={b} minimize={()=>focusBench(null)} switcher={<select data-space11="" aria-label="切换工作区" value={b.key} onChange={e=>focusBench(e.target.value)}>{spaces.map((x,i)=><option key={x.key} value={x.key}>{s.projects.find(p=>p.id===x.project)?.name||'工作区'}{x.task?' · 任务 '+(i+1):''}</option>)}</select>} close={()=>closeBench(b.key)} compose={pair=>{
+ {spaces.map(b=><div key={b.key} hidden={bench!==b.key}><Bench assistant={b.project&&!b.task&&!b.lane?<Agent12 s={s} project={b.project} jump={j=>{focusBench(null);jump(j)}}/>:null} models={s.models} target={b} minimize={()=>focusBench(null)} switcher={<select data-space11="" aria-label="切换工作区" value={b.key} onChange={e=>focusBench(e.target.value)}>{spaces.map((x,i)=><option key={x.key} value={x.key}>{workspaceName(x)}</option>)}</select>} close={()=>closeBench(b.key)} compose={pair=>{
  if(!b.project)return notice('请从项目页进入')
  const key=id();localStorage[scope+'draft:'+key]='/stack '+pair.join(' ')+' | ';localStorage[scope+'team:'+key]='true'
  setBench(null);P('');open({thread:key,member:'a',project:b.project})
@@ -477,8 +477,9 @@ function App(){
  {dialog&&<div className="shade" onMouseDown={e=>{if(e.target===e.currentTarget)A(null)}}><form onSubmit={e=>{e.preventDefault();dialog.action(dialog.value?.trim());A(null)}}><h3>{dialog.label}</h3>{dialog.value!==undefined&&<input maxLength={90} autoFocus onFocus={e=>e.target.select()} value={dialog.value} onChange={e=>A({...dialog,value:e.target.value})}/>}<div className="row"><div className="grow"/><button type="button" onClick={()=>A(null)}>取消</button><button className="tint" disabled={dialog.value!==undefined&&!dialog.value.trim()}>确认</button></div></form></div>}
  {panel&&<aside className="panel" style={{width:['团队','记忆','扩展','模型'].includes(panel)?Math.max(346,wide):wide}}><div className="grab left" onPointerDown={e=>resize(e,R,true)}/><header>{panel}<div className="grow"/><button onClick={()=>P('')}><X/></button></header>
  <div className="scroll grow">
- {panel==='项目'&&project&&<><strong>{project.name}</strong><small>{project.folder}</small><button className="tint" onClick={()=>setBench({project:repo})}>开发工作区</button><label>基于 Git 最新提交创建独立副本</label><button onClick={()=>git(repo)}><RefreshCw/>刷新</button>
- {!info?'读取中…':info.error||<><p>{info.branch} · {info.trees.length} 个工作树</p><label>工作区变更 · {info.changed.length} 项</label>{info.changed.slice(0,60).map(f=><div key={f}>{f}</div>)}<label>最近提交</label>{info.log.map((x,i)=><div className="person" key={i}>{x}</div>)}</>}
+ {panel==='项目'&&project&&<><strong>{project.name}</strong><small>{project.folder}</small><button className="tint" onClick={()=>setBench({project:repo})}>开发工作区</button><label>首次打开基于已提交版本，之后恢复上次工作树</label>
+ <div className="row">{[1,2].map(lane=><button key={lane} data-lane={lane} onClick={()=>setBench({project:repo,lane})}>独立副本 {lane}</button>)}</div><button onClick={()=>git(repo)}><RefreshCw/>刷新</button>
+ {!info?'读取中…':info.error||<><p>{info.branch} · {info.trees.length} 个工作树</p>{info.worktrees?.map(row=><div key={row.id} title={row.id} style={{overflowWrap:'anywhere',paddingBlock:4}}>{row.label}</div>)}{info.conflicts>0&&<strong>冲突 · {info.conflicts}</strong>}<label>工作区变更 · {info.changed.length} 项</label>{info.changed.slice(0,60).map(f=><div key={f}>{f}</div>)}<label>最近提交</label>{info.log.map((x,i)=><div className="person" key={i}>{x}</div>)}</>}
  <button onClick={()=>confirmOp('移除项目？保留文件和会话',async()=>{await api('project.remove',{project:repo});P('')})}>移除项目</button></>}
 
  {panel==='归档会话'&&<>{!s.threads.some(t=>t.archived)&&<small>暂无归档</small>}{recent.filter(j=>meta(j.thread).archived).map(j=><div className="row" key={j.thread}><span className="grow clip">{title(j)}</span><button title="恢复" onClick={()=>api('thread.archive',{thread:j.thread})}><ArchiveRestore/></button><button title="删除" onClick={()=>confirmOp('永久删除这段会话？',async()=>{await api('thread.delete',{thread:j.thread});for(const key of ['draft:','team:','model:','smart20:'])localStorage.removeItem(scope+key+j.thread)})}><Trash2/></button></div>)}</>}

@@ -540,3 +540,8 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 
 .assistantPrefs select{margin-top:7px;width:100%;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:10px;padding:8px}.assistantPrefs select option{color:CanvasText;background:Canvas}
 .voice17 meter,.liveSignal{width:110px;display:block;margin:4px auto;height:8px}
+
+.wb6 .gitPanel21{position:absolute;z-index:30;top:54px;right:18px;background:var(--bg);color:var(--text);border:1px solid var(--line);width:min(372px,85%);max-height:52vh;overflow:auto;padding:14px 16px;border-radius:12px;box-shadow:0 8px 28px #0002;text-align:left;white-space:normal}
+.gitPanel21 small{color:var(--quiet);display:block;margin:4px 0 12px}
+.gitFile21{display:flex;align-items:baseline;gap:10px;padding:8px 0;overflow-wrap:anywhere;border-top:1px solid var(--line)}
+.gitFile21 code{flex-shrink:0;color:var(--ink);background:var(--tint);padding:2px 5px;border-radius:4px}

@@ -18,7 +18,9 @@ tracked=sp.check_output(['git','ls-files','-z']).decode().strip('\0').split('\0'
 assert 'studio/package.json' in tracked
 dist=root/'dist'
 dist.mkdir(exist_ok=True)
-exe=dist/'Aincrad-2.0.0-x64.exe'
+version=json.loads(P('studio/package.json').read_bytes())['version']
+if version not in ('2.0.0','2.1.0-preview.1'):raise ValueError('Unexpected build version')
+exe=dist/f'Aincrad-{version}-x64.exe'
 with tempfile.TemporaryDirectory(dir=dist) as t:
  d=P(t)
  payload=d/'payload.zip'

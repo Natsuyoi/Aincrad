@@ -6,7 +6,7 @@ const commands={
  files:'git --no-pager diff --no-ext-diff --no-textconv --name-only HEAD --',
  stats:'git --no-pager diff --no-ext-diff --no-textconv --stat HEAD --',
  check:'git --no-pager diff --no-ext-diff --no-textconv --check HEAD --',
- status:'git --no-optional-locks status --porcelain -uno'
+ status:'git --no-optional-locks status --porcelain --untracked-files=normal'
 }
 module.exports=function inspect(dir,signal,note,choose){
  signal.throwIfAborted()

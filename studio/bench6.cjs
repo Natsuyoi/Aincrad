@@ -43,11 +43,14 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  }else{
  const project=all('SELECT * FROM projects WHERE id=?',v.project)[0]
  if(!project)throw Error('项目不存在')
+ const lane=v.lane??0
+ if(!Number.isInteger(lane)||lane<0||lane>2)throw Error('无效工作树编号')
+ const ownerKey=lane?project.id+':lane:'+lane:project.id
  id=await lockTree(project.folder,undefined,async()=>{
- const saved=all('SELECT work FROM benches WHERE project=?',project.id)[0]?.work
+ const saved=all('SELECT work FROM benches WHERE project=?',ownerKey)[0]?.work
  if(saved&&fs.existsSync(p.join(profile,saved,'work')))return saved
  const key=await create(profile,project.folder)
- run('INSERT OR REPLACE INTO benches VALUES(?,?)',project.id,key)
+ run('INSERT OR REPLACE INTO benches VALUES(?,?)',ownerKey,key)
  return key
  })
  }
@@ -58,6 +61,16 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  }
  if(!opened.has(id))throw Error('请先打开工作区')
  const dir=root(profile,id)
+ if(action==='status'){
+ const raw=await git(dir,'--no-optional-locks','status','--porcelain=v1','-z','--untracked-files=normal')
+ const items=raw.split('\0').filter(Boolean),changes=[]
+ for(let i=0;i<items.length;i++){
+  const row=items[i],code=row.slice(0,2)
+  changes.push({code,file:row.slice(3)})
+  if(/[RC]/.test(code))i++
+ }
+ return {count:changes.length,items:changes.slice(0,60)}
+ }
  const slot=v.slot??0
  if(!Number.isInteger(slot)||slot<0||slot>3)throw Error('终端编号无效')
  const key=id+':'+slot
