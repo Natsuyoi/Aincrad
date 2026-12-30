@@ -47,7 +47,7 @@ async function orchestrate({goal,models,invoke,router:r,signal,trace,update,runI
  }
  if(!tools&&/^(你好|嗨|谢谢|早安|晚安|hi|hello|[\d\s+*/().-]+)[。！!？?]*$/i.test(goal))return (await dispatch('直接回复','a',pool[0],goal)).text
  const planning=await dispatch('判断难度','a',pool[0],
- '你是 Nova 调度员。仅输出单个 JSON。简单问题直接返回 {"mode":"direct","answer":"最终答案"}；复杂或需复核时返回 {"mode":"team","why":"分工依据","jobs":[{"brief":"具体的子任务","model":0}]}。用1至3个互相独立、各有产出的子任务，不要把审查作为子任务。model 是编号。优先代码模型写代码，其他服务做边界分析。'+
+ '你是 Asuna 调度员。仅输出单个 JSON。简单问题直接返回 {"mode":"direct","answer":"最终答案"}；复杂或需复核时返回 {"mode":"team","why":"分工依据","jobs":[{"brief":"具体的子任务","model":0}]}。用1至3个互相独立、各有产出的子任务，不要把审查作为子任务。model 是编号。优先代码模型写代码，其他服务做边界分析。'+
  (tools?tools.plan:'')+' 服务：'+pool.map((m,i)=>i+'='+m).join('，')+'。用户需求：'+goal)
  const plan=json(planning.text)
  if(!tools&&plan?.mode==='direct'&&typeof plan.answer==='string'&&plan.answer.trim())return plan.answer

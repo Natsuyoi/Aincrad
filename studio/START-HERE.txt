@@ -1,4 +1,4 @@
 Aincrad Community 2.0.0 · Windows x64
-Start-Aincrad.cmd → 模型 → 连接本机 Ollama 或添加 API → 新建会话。
+Start-Aincrad.cmd → 偏好设置 → 模型与路由 → 连接本机 Ollama 或添加 API → 新建会话。
 Ctrl+K 搜索命令。再次运行同一安装包可卸载，保留社区版数据。
 Run Start-Aincrad.cmd. Connect Ollama or configure an API. Re-run the same installer to uninstall.

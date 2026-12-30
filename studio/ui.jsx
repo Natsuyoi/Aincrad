@@ -19,7 +19,7 @@ import {Folder,FolderOpen,Columns2,Rows2,GitBranch,Archive,ArchiveRestore,Ellips
 import {textLeftAfterSubmission} from '../src/shared/native-chat/input/drafts/submitted-draft-text'
 import {tokenizeSettingsSearchQuery,splitSettingsSearchWords,matchTitleWords} from '../src/renderer/src/components/settings/search/settings-search-fuzzy'
 const {call,on}=window.desk
-const names={a:'Nova',b:'Mira',c:'Kai'},jobs={a:'个人助理',b:'方案设计',c:'协作服务'}
+const names={a:'Asuna',b:'Mira',c:'Kai'},jobs={a:'个人助理',b:'方案设计',c:'协作服务'}
 const file=id=>'avatars/'+(['a','b','c'].includes(id)?id:'a')+'.svg'
 const id=()=>crypto.randomUUID()
 function Rich({text}){
@@ -121,14 +121,14 @@ function Agent12({s,project,jump,local}){
  {events.some(t=>t.task==='上下文压缩')&&<details><summary>规划记录 · 已压缩 {events.filter(t=>t.task==='上下文压缩').length} 份上下文</summary>{events.filter(t=>t.task==='上下文压缩').map(t=><p key={t.text}>{t.text}</p>)}</details>}
  {s.accepting?.includes(row.id)&&<Append10 key={row.id} id={row.id} row={row}/>}
  <Open21 row={row}/>
- <div className="team14">{[...new Set(events.filter(e=>e.model&&e.model!=='Worktree').map(e=>e.model))].map(m=>{const x=events.findLast(e=>e.model===m);return <div key={m}><strong>{s.people?.find(p=>p.model===m&&events.find(t=>t.task==='Nova 组队')?.text.includes(p.name+' · '))?.name||m}</strong><small>{terminalSafeLine(x.task)} · {x.status}</small></div>})}</div>
+ <div className="team14">{[...new Set(events.filter(e=>e.model&&e.model!=='Worktree').map(e=>e.model))].map(m=>{const x=events.findLast(e=>e.model===m);return <div key={m}><strong>{s.people?.find(p=>p.model===m&&events.find(t=>t.task==='Asuna 组队')?.text.includes(p.name+' · '))?.name||m}</strong><small>{terminalSafeLine(x.task)} · {x.status}</small></div>})}</div>
  <Progress8 key={row.id} row={row} draft={t=>G(old=>old?old+'\n'+t:t)} canEdit={s.accepting?.includes(row.id)}/>
  {events.some(x=>x.task?.startsWith('终端 · '))&&<details className="console13"><summary>终端检查</summary>{events.filter(x=>x.task?.startsWith('终端 · ')).slice(-4).map((x,i)=><pre key={i}>{stripTerminalControl(x.text)}</pre>)}</details>}<Review9 row={row}/></>}
  {(!row||!active(row))&&<><small>{quick?'当前工作区 · 不调用模型':'从 HEAD 开始 · '+(auto17?'按职责选两位成员':services.slice(0,2).join(' + ')||'未连接')+' · 不包含编辑器草稿'}</small>
- {!quick&&<label className="tools14"><input type="checkbox" data-use19="" checked={tools19} onChange={e=>Tools19(e.target.checked)}/>Nova 自主选用扩展 · 逐次审批</label>}
+ {!quick&&<label className="tools14"><input type="checkbox" data-use19="" checked={tools19} onChange={e=>Tools19(e.target.checked)}/>Asuna 自主选用扩展 · 逐次审批</label>}
  {!quick&&<label className="tools14"><input type="checkbox" data-rag18="" checked={rag18} onChange={e=>Rag18(e.target.checked)}/>引用项目知识 · 不含个人记忆</label>}
  {!quick&&<label className="tools14"><input type="checkbox" data-smart20="" checked={smart20} onChange={e=>Smart20(e.target.checked)}/>智能路由 · 自动选择主力与备用</label>}
- {!quick&&<label className="tools14"><input type="checkbox" data-auto17="" checked={auto17} onChange={e=>Auto17(e.target.checked)}/>Nova 自动组队 · 按职责匹配独立模型</label>}
+ {!quick&&<label className="tools14"><input type="checkbox" data-auto17="" checked={auto17} onChange={e=>Auto17(e.target.checked)}/>Asuna 自动组队 · 按职责匹配独立模型</label>}
  {!quick&&<div className="row"><select data-mode15="" aria-label="执行模式" value={mode15} onChange={e=>Mode15(e.target.value)}><option value="dev">直接开发</option><option value="guided">动态规划后开发</option><option value="review">自主审阅 · 只读</option></select><select aria-label="备用服务"  data-backup14="" disabled={smart20} value={smart20?'':backup14} onChange={e=>Backup14(e.target.value)}><option value="">{smart20?'自动备用':'仅限两位成员'}</option>{services.slice(2).map(x=><option key={x} value={x}>{mode15==='dev'?'备用':'总结'} · {x}</option>)}</select><label className="tools14"><input data-resume14="" type="checkbox" checked={resume14} onChange={e=>Resume14(e.target.checked)}/>{mode15==='guided'?'审阅、开发各续跑一次':'重启续跑一次'}</label></div>}
  {!quick&&mode15!=='review'&&<label className="tools14"><input type="checkbox" checked={tools14} onChange={e=>Tools14(e.target.checked)}/>允许只读 Git 终端检查</label>}
  <form className="row" onSubmit={start}><input data-goal12="" className="grow" value={goal} maxLength={6000} placeholder="描述开发需求，或输入「运行测试」「查看代码改动」…" onKeyDown={e=>{e.stopPropagation();if(e.nativeEvent.isComposing&&e.key==='Enter')e.preventDefault()}} onChange={e=>G(e.target.value)}/><button data-run12="" disabled={busy||!goal.trim()}>{({diff:'查看差异',test:'运行测试',install:'安装依赖'})[quick]||(mode15==='review'?'开始审阅':'开始开发')}</button></form></>}
@@ -240,7 +240,7 @@ function Pane({s,tab,notice,P,U,S,openFork,focus,split,close,focused}){
  function fill(t){D(p=>({...p,[thread]:t}));input.current.focus()}
  async function send(j){
  if(lock.current)return
- if(!chosen){P('偏好设置');return}
+ if(!chosen){P('模型');return}
  if(!j&&!draft.trim()&&!image)return
  lock.current=true
  try{await call('send',{thread,project:tab.project,smart20:smart&&!team&&!image,tools19:use19,rag18:recall,member:who,model:chosen,other:alternate,backup:s.models.includes(backup)&&backup!==chosen&&backup!==alternate?backup:null,image:j?'':image,team:j?!!j.team:team,question:j?.question||draft.trim()||'请描述这张图片。'})
@@ -251,11 +251,11 @@ function Pane({s,tab,notice,P,U,S,openFork,focus,split,close,focused}){
  const composer=<div className="compose" onDragOver={e=>e.preventDefault()} onDrop={accept}>
  <Queue rows={rows} notice={notice}/>
  {image&&<div className="thumb"><img src={image}/><button title="移除图片" onClick={clearImage}><X/></button></div>}
- <textarea onPaste={accept} ref={input} maxLength={6000} value={draft} onChange={e=>D({...drafts,[thread]:e.target.value})} onKeyDown={e=>{if(e.key==='Tab'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229&&suggestion){e.preventDefault();fill(suggestion);return}if(!e.nativeEvent.isComposing&&e.keyCode!==229&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={suggestion?suggestion:busy?'补充一句，下一轮发送…':team&&tab.project?'描述要实现的功能，Nova 会定位源码并验证…':'给 '+names[who]+' 发送消息…'}/>
+ <textarea onPaste={accept} ref={input} maxLength={6000} value={draft} onChange={e=>D({...drafts,[thread]:e.target.value})} onKeyDown={e=>{if(e.key==='Tab'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229&&suggestion){e.preventDefault();fill(suggestion);return}if(!e.nativeEvent.isComposing&&e.keyCode!==229&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}} placeholder={suggestion?suggestion:busy?'补充一句，下一轮发送…':team&&tab.project?'描述要实现的功能，Asuna 会定位源码并验证…':'给 '+names[who]+' 发送消息…'}/>
  {team&&<div className="row pairing"><small>{tab.project?'自主开发':'协作服务'}</small><select aria-label="协作服务" value={alternate} onChange={e=>{V(e.target.value);localStorage[scope+'review:'+thread]=e.target.value}}><option value="" disabled>选择服务</option>{s.models.filter(m=>m!==chosen).map(m=><option key={m}>{m}</option>)}</select><select aria-label="备用服务" value={s.models.includes(backup)&&backup!==chosen&&backup!==alternate?backup:''} onChange={e=>{Bk(e.target.value);localStorage[scope+'backup:'+thread]=e.target.value}}><option value="">不加备用</option>{s.models.filter(m=>m!==chosen&&m!==alternate).map(m=><option key={m}>{m}</option>)}</select>{tab.project?<button title="独立工作区 · 发送前确认源码范围" disabled={draft.startsWith('/dev ')} onClick={()=>{fill('/dev '+draft);input.current?.focus()}}>旧版 JS</button>:<button disabled={!!draft} title="填入 /refund，发送后创建独立退款测试项目" onClick={()=>D(v=>({...v,[thread]:'/refund'}))}>示例</button>}{s.cooling?.filter(x=>[chosen,alternate,backup].includes(x.model)).map(x=><small key={x.model}>{x.model} · {x.until>Date.now()?new Date(x.until).toLocaleTimeString()+' 后重试':'下次请求探测'}</small>)}</div>}
  <div className="row bar"><button data-tool19="" title="本次由成员选择扩展" aria-pressed={use19} className={use19?'tint':''} onClick={()=>s.hub19?.items.some(x=>x.enabled&&x.members.includes(who)&&(!x.project||x.project===tab.project))?Use19(!use19):P('扩展')}><Box/>{use19?'工具':''}</button>{(!team||tab.project)&&<button data-recall18="" aria-pressed={recall} title={team?'本次引用项目知识':'本次检索个人记忆与当前项目知识，发送前确认'} className={recall?'tint':''} onClick={()=>Recall(!recall)}><BookOpen/>{recall?'引用中':''}</button>}{!person&&<label className="upload" title="添加图片 · Codex"><Plus/><input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>{put(e.target.files[0]);e.target.value=''}}/></label>}{who==='a'&&<button className={team?'tint':''} title={tab.project?'自主开发会读取所选项目 HEAD，定位文件并在独立工作区运行。':'简单问题直接答复，复杂任务并行处理。'} onClick={()=>{if(image)return notice('识图仅支持 Codex 私聊');if(!team&&s.models.length<2)return notice('需要两个模型服务');T(!team)}}>{team?<Users/>:<MessageSquare/>}{team?(tab.project?'自主开发':'自动协作'):'私聊'}</button>}
   {!team&&!image&&<button data-route20="" className={smart?'tint':''} title="按任务难度、能力、成本和额度选择模型" aria-pressed={smart} onClick={()=>smart||s.meter20?.items.some(m=>m.auto)?Smart(!smart):P('模型')}><Shuffle/>{smart?'智能路由':''}</button>}
- {(!smart||team||image)&&<button className="model" title={person?'在团队中编辑模型':chosen} onClick={()=>person?P('团队'):!s.models.length&&P('偏好设置')}>{chosen?.split(':')[0]||'连接模型'}<ChevronDown size={13}/>{!person&&s.models.length>0&&<select disabled={!!image} aria-label="切换模型服务" value={chosen||''} onChange={e=>M(e.target.value)}><option value="" disabled>选择服务</option>{s.models.map(m=><option key={m}>{m}</option>)}</select>}</button>}
+ {(!smart||team||image)&&<button className="model" title={person?'在团队中编辑模型':chosen} onClick={()=>person?P('团队'):!s.models.length&&P('模型')}>{chosen?.split(':')[0]||'连接模型'}<ChevronDown size={13}/>{!person&&s.models.length>0&&<select disabled={!!image} aria-label="切换模型服务" value={chosen||''} onChange={e=>M(e.target.value)}><option value="" disabled>选择服务</option>{s.models.map(m=><option key={m}>{m}</option>)}</select>}</button>}
  <div className="grow"/>{busy&&!draft&&!image?<button className="send" title="停止本轮" onClick={()=>call('stop',busy.id)}><Square size={13} fill="currentColor"/></button>:<button data-send="yes" className="send" disabled={!draft.trim()&&!image} title={busy?'排队发送':'发送'} onClick={()=>send()}><ArrowUp size={20}/></button>}</div></div>
  return <main className={focused?'focused':''} onPointerDown={focus} onFocus={focus}>
  {!split&&tab.project&&<div className="projectname">{s.projects.find(p=>p.id===tab.project)?.name} · {names[who]}</div>}
@@ -421,7 +421,7 @@ function App(){
    [PanelLeft,nav?'折叠侧栏':'显示侧栏',()=>N(!nav),'Ctrl B'],
    [Columns2,view.length>1?'合并分屏':'并排会话',divide],
    [Settings2,'偏好设置',()=>P('偏好设置')],
-   [Users,'打开 Nova 桌宠',()=>call('petOpen').catch(()=>notice('暂时无法打开桌宠，请检查窗口数量'))],
+   [Users,'打开 Asuna 桌宠',()=>call('petOpen').catch(()=>notice('暂时无法打开桌宠，请检查窗口数量'))],
    [Settings2,'模型与用量',()=>P('模型')],
    [Search,'快速入门',()=>guide(true)]
   ].map(([icon,name,act,hint])=>({icon,name,act,hint,key:name,group:'命令'}))
@@ -440,7 +440,7 @@ function App(){
  const pending19=s.hub19?.pending?.[0]
  return <div className="app">{welcome&&!pending19&&<Welcome4 finish={proceed} count={s.models.length} mode={mode} choose={F}/>}{replayRow&&!pending19&&<Replay21 key={replayId} row={replayRow} close={()=>Replay('')}/>}{pending19&&<Approval19 key={pending19.id} item={pending19} name={names[pending19.member]}/>} {palette&&<Palette items={commands()} dismiss={()=>PaletteOpen(false)}/>}{nav&&<aside className="side" style={{width}}>
  <div className="brand"><img alt="" className="logo" src="avatars/a.svg"/>Aincrad<small title="Aincrad 2.0 · 社区版">社区版</small><button className="helpB4" title="快速入门" onClick={()=>guide(true)}>?</button></div>
- {[[SquarePen,'新建会话',()=>jump(),'Ctrl N'],[Search,'命令与搜索',()=>PaletteOpen(true),'Ctrl K'],[Clock3,'任务',()=>toggle('任务'),s.office22?.length?'待审批':hot.length||''],[Users,'团队',()=>toggle('团队')],[Gauge,'模型',()=>toggle('模型')],[Box,'扩展',()=>toggle('扩展')],[BookOpen,'记忆',()=>{U('');S(who);toggle('记忆')}]].map(([Icon,label,act,h])=><button data-nav18={label} key={label} className={panel===label?'sel':''} onClick={act}><Icon/>{label}<small>{h}</small></button>)}
+ {[[SquarePen,'新建会话',()=>jump(),'Ctrl N'],[Search,'命令与搜索',()=>PaletteOpen(true),'Ctrl K'],[Clock3,'任务',()=>toggle('任务'),s.office22?.length?'待审批':hot.length||''],[Users,'团队',()=>toggle('团队')],[Box,'扩展',()=>toggle('扩展')],[BookOpen,'记忆',()=>{U('');S(who);toggle('记忆')}]].map(([Icon,label,act,h])=><button data-nav18={label} key={label} className={panel===label?'sel':''} onClick={act}><Icon/>{label}<small>{h}</small></button>)}
  <div className="grow scroll">
  <label className="row">项目<div className="grow"/><button title="添加项目" onClick={add}><Plus/></button></label>
  {!s.projects.length&&<button className="muted" onClick={add}><FolderOpen/>打开文件夹</button>}
@@ -451,18 +451,18 @@ function App(){
  <div onDragOver={e=>e.preventDefault()} onDrop={e=>drop(e,'')}><label>独立会话</label>
  {recent.filter(j=>!meta(j.thread).project&&!meta(j.thread).archived).map(item)}
  {!recent.length&&<div className="none">暂无会话</div>}</div></div>
- <button className="foot" onClick={()=>toggle('偏好设置')}><Avatar who="a"/><div>Nova<small>{s.models.length?'模型服务 · '+s.models.length:'未连接'}</small></div><Settings2/></button>
+ <button className="foot" onClick={()=>toggle('偏好设置')}><Avatar who="a"/><div>Asuna<small>{s.models.length?'模型服务 · '+s.models.length:'未连接'}</small></div><Settings2/></button>
  <div className="grab" onPointerDown={e=>resize(e,W)}/></aside>}
  <div className={'desk grow'+(paired?' pair16'+(stacked?' stack16':'')+(flip?' flip16':''):'')} style={{'--pair':(pairSize*100)+'%','--chat':(chatSize*100)+'%','--offset':(54*(1-pairSize))+'px'}}><header className="top"><button title="侧栏 Ctrl+B" onClick={()=>N(!nav)}><PanelLeft/></button>
  <div className="tabs grow">{tabs.map(t=><div key={t.thread} className={'tab '+(!bench&&focus===t.thread?'selected':'')}><button title={find(t.thread).name} onClick={()=>show(t.thread)}><span className="clip">{find(t.thread).name}</span></button><button title="关闭标签" onClick={()=>close(t.thread)}><X size={13}/></button></div>)}{spaces.map(b=><div key={b.key} className={'tab '+(bench===b.key?'selected':'')}><button data-work16="" title={workspaceName(b)} onClick={()=>{P('');focusBench(b.key)}}><Code2/><span className="clip">{workspaceName(b)}</span></button></div>)}</div>
- <button title="新建窗口 · Ctrl+Shift+N" data-window16="" onClick={newWindow}><AppWindow/></button>
+ <button title="新建窗口 · Ctrl+Shift+N" data-window16="" onClick={newWindow}><AppWindow/><span className="layoutLabel">新窗口</span></button>
  <button title="新建标签"   onClick={()=>jump()}><Plus/></button>
  <button title="命令与搜索 Ctrl+K" onClick={()=>PaletteOpen(true)}><Search/></button>
  {hot.length>0&&<button className="live16" onClick={()=>P('任务')}><i/><span className="clip">{JSON.parse(hot.at(-1).trace).findLast(t=>t.status==='生成中')?.task||'执行中'} · {hot.length}</span></button>}
- <button title="团队" onClick={()=>toggle('团队')} className="stack">{['a','b','c'].map(m=><Avatar key={m} who={m}/>)}</button>
+ <button title="团队" onClick={()=>toggle('团队')} className="stack" aria-pressed={panel==='团队'}><Users/>团队</button>
  {paired&&<><button title="切换布局" data-stack16="" onClick={()=>stack(!stacked)}><PanelsTopLeft/></button><button title="交换面板" data-flip16="" onClick={()=>swap(!flip)}><RefreshCw/></button></>}
  {view.length>1&&<button title="切换分屏方向"  onClick={()=>H({...layout,vertical:!vertical})}><Rows2/></button>}
- {bench?<button data-pair16="" className={paired?'tint':''} title="聊天与开发并排" onClick={pair16}><Columns2/></button>:<button className={view.length>1?'tint':''} title="分屏" onClick={divide}><Columns2/></button>}<button title="任务面板" onClick={()=>toggle('任务')}><PanelRight/></button></header>
+ {bench?<button data-pair16="" className={paired?'tint':''} title="聊天与开发并排" onClick={pair16}><Columns2/></button>:<button className={view.length>1?'tint':''} title="分屏" onClick={divide}><Columns2/><span className="layoutLabel">分屏</span></button>}</header>
  <div inert={!!bench&&!paired} style={bench&&!paired?{display:'none'}:undefined} className={'panes '+(view.length>1?'split ':'')+(vertical?'vertical':'')}>{view.map((k,i)=><React.Fragment key={k}>{i===1&&<Seam kind="chats" axis={vertical?'y':'x'} ratio={chatSize} set={setChat}/>}<Pane key={k} {...{s,notice,P,U,S,openFork}} tab={find(k)} split={view.length>1} focused={focus===k} focus={()=>{if(focus!==k)show(k)}} close={()=>H(p=>({...p,focus:p.view.find(x=>x!==k),view:p.view.filter(x=>x!==k)}))}/></React.Fragment>)}</div>
  {paired&&<Seam kind="pair" ratio={pairSize} set={setPair} reset={.36}/>}
  {spaces.map(b=><div key={b.key} hidden={bench!==b.key}><Bench assistant={b.project&&!b.task?<Agent12 s={s} project={b.project} jump={j=>{focusBench(null);jump(j)}}/>:null} models={s.models} target={b} minimize={()=>focusBench(null)} switcher={<select data-space11="" aria-label="切换工作区" value={b.key} onChange={e=>focusBench(e.target.value)}>{spaces.map((x,i)=><option key={x.key} value={x.key}>{s.projects.find(p=>p.id===x.project)?.name||'工作区'}{x.task?' · 任务 '+(i+1):''}</option>)}</select>} close={()=>closeBench(b.key)} compose={pair=>{
@@ -479,8 +479,7 @@ function App(){
  <button onClick={()=>confirmOp('移除项目？保留文件和会话',async()=>{await api('project.remove',{project:repo});P('')})}>移除项目</button></>}
  {panel==='偏好设置'&&<button onClick={()=>P('归档会话')}><Archive/>归档会话</button>}
  {panel==='归档会话'&&<>{!s.threads.some(t=>t.archived)&&<small>暂无归档</small>}{recent.filter(j=>meta(j.thread).archived).map(j=><div className="row" key={j.thread}><span className="grow clip">{title(j)}</span><button title="恢复" onClick={()=>api('thread.archive',{thread:j.thread})}><ArchiveRestore/></button><button title="删除" onClick={()=>confirmOp('永久删除这段会话？',async()=>{await api('thread.delete',{thread:j.thread});for(const key of ['draft:','team:','model:','smart20:'])localStorage.removeItem(scope+key+j.thread)})}><Trash2/></button></div>)}</>}
-{panel==='团队'&&<Team17 s={s} jump={jump} memory={m=>{U('');S(m);P('记忆')}}/>}
-{panel==='团队'&&['a','b','c'].map(m=>{const working=hot.some(j=>JSON.parse(j.trace).some(t=>t.id===m&&t.status==='生成中'));return <div className="person" key={m}><Avatar who={m} large busy={working}/><div className="grow"><strong>{names[m]}</strong><small>{jobs[m]}{working?' · 工作中':''}</small></div><button title="新建私聊" onClick={()=>jump(null,m)}><MessageSquare/></button><button title="查看记忆" onClick={()=>{U('');S(m);P('记忆')}}><Brain/></button></div>})}
+ {panel==='团队'&&<Team17 s={s} jump={jump} memory={m=>{U('');S(m);P('记忆')}} Avatar={Avatar} names={names} jobs={jobs} hot={hot}/>}
  {panel==='搜索'&&<input autoFocus placeholder="搜索标题、消息和回答" value={q} onChange={e=>Q(e.target.value)}/>}
  {panel==='任务'&&<Office22 s={s}/>}
  {panel==='任务'&&hot.length>0&&<><label>后台执行 · {hot.length}</label>{hot.map(j=><div key={j.id} className="person"><div className="grow clip"><strong>{j.question}</strong><small>{s.reviews15?.[j.id]?'等待继续':JSON.parse(j.trace).at(-1)?.task||status[j.status]}</small></div><Gate15 s={s} row={j}/><button onClick={()=>call('stop',j.id)}>停止</button></div>)}</>}
@@ -488,7 +487,7 @@ function App(){
  {panel==='模型'&&s.meter20&&<Models20 {...{s,confirmOp}}/>}
  {panel==='扩展'&&<Hub19 {...{s,names,confirmOp}}/>}
  {panel==='记忆'&&<Memory18 ask={(project,m)=>open({thread:id(),project,member:m,kb18:true})} {...{s,names,member,S,note,U,confirmOp}} project={spaces.find(x=>x.key===bench)?.project||find(focus).project}/>}
- {panel==='偏好设置'&&<><label>外观</label><div className="row">{[[Monitor,'auto','系统'],[Sun,'light','浅色'],[Moon,'dark','深色']].map(([I,k,l])=><button key={k} className={mode===k?'sel':''} onClick={()=>F(k)}><I/>{l}</button>)}</div><Services s={s}/><button onClick={()=>call('scan')}><RefreshCw/>重新检测</button><label>Aincrad 2.0 · Alpha 21</label>独立预览 · 按会话选择服务<br/>基于 Orca · MIT</>}
+ {panel==='偏好设置'&&<><label>外观</label><div className="row">{[[Monitor,'auto','系统'],[Sun,'light','浅色'],[Moon,'dark','深色']].map(([I,k,l])=><button key={k} className={mode===k?'sel':''} onClick={()=>F(k)}><I/>{l}</button>)}</div><button data-services="" onClick={()=>P('模型')}><Gauge/>模型与路由</button><small>Aincrad 2.0 · 基于 Orca</small></>}
  </div></aside>}
   {toast&&<div className="toast">{toast}</div>}</div>
 }

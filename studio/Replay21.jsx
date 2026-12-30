@@ -26,7 +26,7 @@ function Graph({jobs,crew,select,chosen}){
  }))}</svg>
  {nodes.map(j=><button key={j.id} data-node21={j.id} title={j.file+' · '+j.brief} style={{left:j.x,top:j.y}} className={'node21 '+tone(j.status)+(chosen===j.key?' focus21':'')} onClick={()=>select(j.key)}>
  <strong className="clip">{j.file.split('/').at(-1)}</strong>
- <span><i/>{j.status}<small className="clip">{crew.find(x=>x.model===j.model)?.name||human(j.model)||(compact?'Nova':j.needs.join(', '))}</small></span></button>)}
+ <span><i/>{j.status}<small className="clip">{crew.find(x=>x.model===j.model)?.name||human(j.model)||(compact?'Asuna':j.needs.join(', '))}</small></span></button>)}
  </div></div>
 }
 export function Replay21({row,close}){
@@ -39,10 +39,10 @@ export function Replay21({row,close}){
  const live=['ready','dispatched'].includes(row.status),follow=pos===null
  const owner=e=>{
   if(e.model==='Worktree'||e.model==='运行时'||e.model==='终端')return '工作区'
-  if(e.id==='a'&&(!e.model||/^(规划 |智能路由|自主选工具|工具规划|仓库定位|增量规划|汇总|判断难度|合成草稿)/.test(e.task)))return 'Nova'
-  return crew.find(c=>c.model&&c.model===e.model)?.name||human(e.model)||({a:'Nova',b:'Mira',c:'Kai'}[e.id]||'成员')
+  if(e.id==='a'&&(!e.model||/^(规划 |智能路由|自主选工具|工具规划|仓库定位|增量规划|汇总|判断难度|合成草稿)/.test(e.task)))return 'Asuna'
+  return crew.find(c=>c.model&&c.model===e.model)?.name||human(e.model)||({a:'Asuna',b:'Mira',c:'Kai'}[e.id]||'成员')
  }
- const actors=[...new Set(['Nova',...crew.map(x=>x.name),...view.map(owner)])]
+ const actors=[...new Set(['Asuna',...crew.map(x=>x.name),...view.map(owner)])]
  const shown=[...view].sort((a,b)=>(a.seq21||0)-(b.seq21||0)).filter(e=>(!member||owner(e)===member)&&(filter==='全部'||phase(e.task)===filter))
  const focus=shown.find(e=>e.key===(selected??frame?.index))||shown.at(-1)
  const visibleAt=frame?.at

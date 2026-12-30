@@ -74,7 +74,7 @@ export function layout(jobs){
  return {nodes,width:Math.max(1,cols.length)*216,height}
 }
 export function crewOf(events){
- const group=events.find(e=>e.task==='Nova 组队')
+ const group=events.find(e=>e.task==='Asuna 组队')
  if(group?.crew21)return group.crew21
  return (group?.text||'').split('、').map(s=>{
   const [who,model]=s.split(' / '),[name,skill]=who.split(' · ')

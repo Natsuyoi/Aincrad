@@ -72,11 +72,12 @@ function scan(){
  return scanFlight
 }
 async function discover(){if(test&&!process.argv.includes('--real-model'))return;try{models=(await (await fetch(url+'tags',{signal:AbortSignal.timeout(3500)})).json()).models.filter(x=>!/(embed|bge|rerank|:cloud|-cloud)/i.test(x.name)).map(x=>x.name) }catch{models=[]}
+ if(!process.env.AINCRAD_LOCAL_MODEL&&models[0])process.env.AINCRAD_LOCAL_MODEL=models[0]
  services=adapters.discover()
  for(const cfg of meter.sources())if(!services.has(cfg.name))services.set(cfg.name,{p:{kind:'custom20'},id:cfg.id})
  models=[...new Set([...models,...services.keys()])]
  refresh()}
-const role={a:'你是 Nova，亲切干练的私人助理。用简洁自然的中文直接回应，不编造执行结果。',b:'你是Mira，负责提出具体可行的方案。',c:'你是Kai，独立检查边界、遗漏和风险，给出改进建议。'}
+const role={a:'你是 Asuna，亲切干练的私人助理。用简洁自然的中文直接回应，不编造执行结果。',b:'你是Mira，负责提出具体可行的方案。',c:'你是Kai，独立检查边界、遗漏和风险，给出改进建议。'}
 async function infer(member,model,request,history,signal,emit=()=>{},allowMemory=true,picture=null,expert=null){
  const instruction=expert?.persona?('你是'+expert.name+'，负责'+expert.skill+'。'+expert.persona+'。本轮必须遵守指定输出格式。'):role[member]
  const start=Date.now()
@@ -162,7 +163,7 @@ async function next(thread){
  if(refs.length&&!trace.some(t=>t.task==='知识检索'))trace.push({task:'知识检索',id:j.member,status:'完成',text:refs.map(x=>x.source).join(' · ')})
  const crew=inputs.get(j.id)?.crew17||[]
  const expert=model=>crew.find(p=>p.model===model&&!p.builtin)||(!j.team&&roster.list().find(p=>p.id===j.member))
- if(crew.length&&!trace.some(t=>t.task==='Nova 组队'))trace.push({task:'Nova 组队',crew21:crew.map(({id,name,skill,model})=>({id,name,skill,model})),id:'a',status:'完成',text:crew.map(p=>p.name+' · '+p.skill+' / '+p.model).join('、')})
+ if(crew.length&&!trace.some(t=>t.task==='Asuna 组队'))trace.push({task:'Asuna 组队',crew21:crew.map(({id,name,skill,model})=>({id,name,skill,model})),id:'a',status:'完成',text:crew.map(p=>p.name+' · '+p.skill+' / '+p.model).join('、')})
  async function ask(id,model,prompt,task){
  const t={id,model,task,status:'排队'};trace.push(t);update()
  const release=await pool.acquire(id==='a'?0:1,sig)
@@ -320,7 +321,7 @@ async function handle(op,v,internal=false,owner=win){
   return localPet.speak(owner,state.running?'工作台还有任务正在执行。':state.completed?'工作台任务已完成，请查收。':'工作台目前空闲。')
  }
  if(op==='talkBegin'){
-  if(!windows.get(owner)?.compact||dialogue||petBusy||(!test&&!owner.isFocused()))throw Error('当前不能开始对话')
+  if(!windows.has(owner)||dialogue||petBusy||(!test&&!owner.isFocused()))throw Error('当前不能开始对话')
   dialogue={owner,history:[],rounds:0,timer:setTimeout(()=>stopDialogue(owner),300000)}
   return true
  }
@@ -331,7 +332,7 @@ async function handle(op,v,internal=false,owner=win){
   if(dialogue&&(dialogue.owner!==owner||dialogue.rounds>=8))throw Error('请结束当前对话')
   if(v?.loop&&(!dialogue||dialogue.owner!==owner))throw Error('对话已结束')
   if(!test&&!owner.isFocused())return null
-  if(test&&v?.loop)return localPet.listen(owner,dialogue.rounds?'follow':'wave',false)
+  if(!v?.loop)throw Error('请先确认开启语音对话');if(test)return localPet.listen(owner,true)
   if(test&&!process.argv.includes('--pet24'))return null
   return localPet.listen(owner,test?path.join(base,'evidence/release24/folio-voice.wav'):null,v==='auto'||v?.language==='auto',v?.device)
  }
@@ -493,7 +494,7 @@ async function handle(op,v,internal=false,owner=win){
  }
  const autonomous=v.team&&v.member==='a'&&!v.question.startsWith('/')&&all("SELECT project FROM threads WHERE id=?",v.thread)[0]?.project
  if(autonomous||/^\/(dev|stack) /.test(v.question)){
- if(!v.team||v.member!=='a'||v.image)throw Error('开发任务需要在 Nova 自动协作中发送')
+ if(!v.team||v.member!=='a'||v.image)throw Error('开发任务需要在 Asuna 自动协作中发送')
  const p=all('SELECT projects.* FROM projects JOIN threads ON projects.id=threads.project WHERE threads.id=?',v.thread)[0]
  if(!p)throw Error('请先打开项目会话')
  const full=autonomous?await auto.prepare(p.folder,v.question):v.question.startsWith('/stack ')?await stack.prepare(p.folder,v.question):null

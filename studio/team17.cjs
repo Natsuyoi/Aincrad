@@ -5,7 +5,7 @@ const {randomUUID}=require('node:crypto')
 const skills=['后端','前端','审查','通用']
 function validate(v,models){
  const name=v.name?.trim(),persona=v.persona?.trim()
- if(!name||name.length>24||/[\r\n]/.test(name)||['nova','Mira','Kai'].includes(name.toLowerCase()))throw Error('请使用不同的成员名称')
+ if(!name||name.length>24||/[\r\n]/.test(name)||['asuna','Mira','Kai'].includes(name.toLowerCase()))throw Error('请使用不同的成员名称')
  if(!persona||persona.length>1000||!skills.includes(v.skill)||!models.includes(v.model))throw Error('请填写职责、人格与可用模型')
  return {name,persona,skill:v.skill,model:v.model,join:v.join===true}
 }
@@ -43,7 +43,7 @@ async function pet(text,signal,local=false,context=null){
   method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({model:process.env.AINCRAD_LOCAL_MODEL,stream:false,keep_alive:context?30:0,think:false,
     options:{num_predict:160,num_thread:2},
-    messages:[{role:'system',content:'你是 Nova。简洁回答，区分建议与已执行的操作。'},...(context||[]),{role:'user',content:text.trim()}]})
+    messages:[{role:'system',content:'你是 Asuna。简洁回答，区分建议与已执行的操作。'},...(context||[]),{role:'user',content:text.trim()}]})
  })
  if(!res.ok)throw Error('local offline')
  const data=await res.json(),reply=data.message?.content?.trim()

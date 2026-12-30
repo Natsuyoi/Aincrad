@@ -26,17 +26,11 @@ export function Models20({s,confirmOp}){
  return <section className="models20">
  {page!=='list'&&<button className="back20" onClick={()=>go('list')}><ChevronLeft/>模型与额度</button>}
  {page==='list'?<>
- <button data-budget20="" className="summary20" onClick={()=>{C(cap/10000);go('budget')}}>
- <span className="row"><small className="grow">今日预估 · 本机</small><ChevronRight/></span>
- <strong>{money(amount)} <small>/ {cap?money(cap):'不限额'}</small></strong>
- {cap>0&&<progress max={cap} value={Math.min(amount,cap)}/>}
- <small>{calls} 次调用{unknown?' · '+unknown+' 次未计价':''} · {new Date(reset).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} 重置</small>
- </button>
- <div className="row"><b className="grow">模型服务</b><button title="重新检测" onClick={()=>desk.call('scan')}><RefreshCw/></button><button data-new20="" className="tint" onClick={()=>go('add')}><Plus/>接入</button></div>
- <small>仅已开启的模型参与智能路由。次数为本机日限，不代表供应商余额。</small>
+ <div className="row"><b className="grow">可用服务 · {items.length}</b><button data-budget20="" onClick={()=>{C(cap/10000);go('budget')}}>预算</button><button title="重新检测" onClick={()=>desk.call('scan')}><RefreshCw/></button><button data-new20="" className="tint" onClick={()=>go('add')}><Plus/>接入</button></div>
+
  {ranked.map(m=><button key={m.name} data-edit20={m.name} className="line20" onClick={()=>{V({...m,price:m.cost===null?'':String(m.cost/10000)});go(m.name)}}>
  <span className="grow"><strong>{m.name}</strong>
- <small>{m.reason||(m.remaining===null?m.calls+' 次调用':'剩余 '+m.remaining+' / '+m.limit+' 次')} · {m.cost===null?'未计价':money(m.cost)+'/次'}</small></span>
+ {(m.reason||m.calls>0||m.remaining!==null)&&<small>{m.reason||(m.remaining===null?m.calls+' 次调用':'剩余 '+m.remaining+' / '+m.limit+' 次')}</small>}</span>
  <small className={m.auto?'active20':''}>{m.auto?'自动':'手动'}</small><ChevronRight/></button>)}
  </>:page==='budget'?<>
  <b>每日预估预算</b>
