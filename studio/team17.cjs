@@ -42,13 +42,13 @@ async function pet(text,signal,local=false,context=null,custom=null){
  const res=await fetch('http://127.0.0.1:11434/api/chat',{
   method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({model:process.env.AINCRAD_LOCAL_MODEL,stream:false,keep_alive:context?30:0,think:false,
-    options:{num_predict:160,num_thread:2},
-    messages:[{role:'system',content:custom||'你是 Asuna。简洁回答，区分建议与已执行的操作。'},...(context||[]),{role:'user',content:text.trim()}]})
+    options:{num_predict:context?48:160,...(context?{stop:["。"]}:{}),num_thread:2},
+    messages:[{role:'system',content:(custom||'你是 Asuna。简洁回答，区分建议与已执行的操作。')+(context?'\n当前是实时语音对话，用自然中文简短回答，只说一句完整的话，最多二十个字，直接回答重点，不列举，不使用 Markdown。':'')},...(context||[]),{role:'user',content:text.trim()}]})
  })
  if(!res.ok)throw Error('local offline')
  const data=await res.json(),reply=data.message?.content?.trim()
  if(!data.done||!reply||data.model!==process.env.AINCRAD_LOCAL_MODEL)throw Error('empty')
- return {text:reply,audio:[],model:data.model,tokens:data.eval_count}
+ return {text:context&&data.done_reason==="stop"&&!/[。！？.!?]$/.test(reply)?reply+"。":reply,audio:[],model:data.model,tokens:data.eval_count}
 
 }
 module.exports={choose,create,health,pet}
