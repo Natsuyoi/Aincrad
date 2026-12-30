@@ -37,13 +37,13 @@ function choose(people,services,goal){
  return team
 }
 const health=async()=>!!process.env.AINCRAD_LOCAL_MODEL
-async function pet(text,signal,local=false,context=null){
+async function pet(text,signal,local=false,context=null,custom=null){
  if(!await health())throw Error('请先设置 AINCRAD_LOCAL_MODEL')
  const res=await fetch('http://127.0.0.1:11434/api/chat',{
   method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({model:process.env.AINCRAD_LOCAL_MODEL,stream:false,keep_alive:context?30:0,think:false,
     options:{num_predict:160,num_thread:2},
-    messages:[{role:'system',content:'你是 Asuna。简洁回答，区分建议与已执行的操作。'},...(context||[]),{role:'user',content:text.trim()}]})
+    messages:[{role:'system',content:custom||'你是 Asuna。简洁回答，区分建议与已执行的操作。'},...(context||[]),{role:'user',content:text.trim()}]})
  })
  if(!res.ok)throw Error('local offline')
  const data=await res.json(),reply=data.message?.content?.trim()

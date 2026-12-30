@@ -1,3 +1,4 @@
+import {Assistant,usePortrait} from './Assistant'
 import {Welcome4} from './Welcome4'
 import {Office22} from './Office22'
 import {Open21,Replay21} from './Replay21'
@@ -40,6 +41,8 @@ function Rich({text}){
  return <div className="rich">{render(marked.lexer(text))}</div>
 }
 function Avatar({who,large=false,busy=false}){
+ const portrait=usePortrait()
+ if(who==='a'&&portrait)return <img className="avatar customIdle" src={portrait} alt="Asuna"/>
  if(who?.startsWith('m-'))return <span className="letter17">{names[who]?.slice(0,1)}</span>
  return <img className="avatar" style={large?{width:72,height:72}:undefined} src={file(who)} alt=""/>
 }
@@ -451,13 +454,13 @@ function App(){
  <div onDragOver={e=>e.preventDefault()} onDrop={e=>drop(e,'')}><label>独立会话</label>
  {recent.filter(j=>!meta(j.thread).project&&!meta(j.thread).archived).map(item)}
  {!recent.length&&<div className="none">暂无会话</div>}</div></div>
- <button className="foot" onClick={()=>toggle('偏好设置')}><Avatar who="a"/><div>Asuna<small>{s.models.length?'模型服务 · '+s.models.length:'未连接'}</small></div><Settings2/></button>
+ <button title="偏好设置" className="foot" onClick={()=>toggle('偏好设置')}><Avatar who="a"/><div>Asuna<small>{s.models.length?'模型服务 · '+s.models.length:'未连接'}</small></div><Settings2/></button>
  <div className="grab" onPointerDown={e=>resize(e,W)}/></aside>}
  <div className={'desk grow'+(paired?' pair16'+(stacked?' stack16':'')+(flip?' flip16':''):'')} style={{'--pair':(pairSize*100)+'%','--chat':(chatSize*100)+'%','--offset':(54*(1-pairSize))+'px'}}><header className="top"><button title="侧栏 Ctrl+B" onClick={()=>N(!nav)}><PanelLeft/></button>
  <div className="tabs grow">{tabs.map(t=><div key={t.thread} className={'tab '+(!bench&&focus===t.thread?'selected':'')}><button title={find(t.thread).name} onClick={()=>show(t.thread)}><span className="clip">{find(t.thread).name}</span></button><button title="关闭标签" onClick={()=>close(t.thread)}><X size={13}/></button></div>)}{spaces.map(b=><div key={b.key} className={'tab '+(bench===b.key?'selected':'')}><button data-work16="" title={workspaceName(b)} onClick={()=>{P('');focusBench(b.key)}}><Code2/><span className="clip">{workspaceName(b)}</span></button></div>)}</div>
  <button title="新建窗口 · Ctrl+Shift+N" data-window16="" onClick={newWindow}><AppWindow/><span className="layoutLabel">新窗口</span></button>
- <button title="新建标签"   onClick={()=>jump()}><Plus/></button>
- <button title="命令与搜索 Ctrl+K" onClick={()=>PaletteOpen(true)}><Search/></button>
+ <button title="新建标签" onClick={()=>jump()}><Plus/><span className="layoutLabel">标签</span></button>
+ {!nav&&<button title="命令与搜索 Ctrl+K" onClick={()=>PaletteOpen(true)}><Search/></button>}
  {hot.length>0&&<button className="live16" onClick={()=>P('任务')}><i/><span className="clip">{JSON.parse(hot.at(-1).trace).findLast(t=>t.status==='生成中')?.task||'执行中'} · {hot.length}</span></button>}
  <button title="团队" onClick={()=>toggle('团队')} className="stack" aria-pressed={panel==='团队'}><Users/>团队</button>
  {paired&&<><button title="切换布局" data-stack16="" onClick={()=>stack(!stacked)}><PanelsTopLeft/></button><button title="交换面板" data-flip16="" onClick={()=>swap(!flip)}><RefreshCw/></button></>}
@@ -477,7 +480,7 @@ function App(){
  {panel==='项目'&&project&&<><strong>{project.name}</strong><small>{project.folder}</small><button className="tint" onClick={()=>setBench({project:repo})}>开发工作区</button><label>基于 Git 最新提交创建独立副本</label><button onClick={()=>git(repo)}><RefreshCw/>刷新</button>
  {!info?'读取中…':info.error||<><p>{info.branch} · {info.trees.length} 个工作树</p><label>工作区变更 · {info.changed.length} 项</label>{info.changed.slice(0,60).map(f=><div key={f}>{f}</div>)}<label>最近提交</label>{info.log.map((x,i)=><div className="person" key={i}>{x}</div>)}</>}
  <button onClick={()=>confirmOp('移除项目？保留文件和会话',async()=>{await api('project.remove',{project:repo});P('')})}>移除项目</button></>}
- {panel==='偏好设置'&&<button onClick={()=>P('归档会话')}><Archive/>归档会话</button>}
+
  {panel==='归档会话'&&<>{!s.threads.some(t=>t.archived)&&<small>暂无归档</small>}{recent.filter(j=>meta(j.thread).archived).map(j=><div className="row" key={j.thread}><span className="grow clip">{title(j)}</span><button title="恢复" onClick={()=>api('thread.archive',{thread:j.thread})}><ArchiveRestore/></button><button title="删除" onClick={()=>confirmOp('永久删除这段会话？',async()=>{await api('thread.delete',{thread:j.thread});for(const key of ['draft:','team:','model:','smart20:'])localStorage.removeItem(scope+key+j.thread)})}><Trash2/></button></div>)}</>}
  {panel==='团队'&&<Team17 s={s} jump={jump} memory={m=>{U('');S(m);P('记忆')}} Avatar={Avatar} names={names} jobs={jobs} hot={hot}/>}
  {panel==='搜索'&&<input autoFocus placeholder="搜索标题、消息和回答" value={q} onChange={e=>Q(e.target.value)}/>}
@@ -487,7 +490,7 @@ function App(){
  {panel==='模型'&&s.meter20&&<Models20 {...{s,confirmOp}}/>}
  {panel==='扩展'&&<Hub19 {...{s,names,confirmOp}}/>}
  {panel==='记忆'&&<Memory18 ask={(project,m)=>open({thread:id(),project,member:m,kb18:true})} {...{s,names,member,S,note,U,confirmOp}} project={spaces.find(x=>x.key===bench)?.project||find(focus).project}/>}
- {panel==='偏好设置'&&<><label>外观</label><div className="row">{[[Monitor,'auto','系统'],[Sun,'light','浅色'],[Moon,'dark','深色']].map(([I,k,l])=><button key={k} className={mode===k?'sel':''} onClick={()=>F(k)}><I/>{l}</button>)}</div><button data-services="" onClick={()=>P('模型')}><Gauge/>模型与路由</button><small>Aincrad 2.0 · 基于 Orca</small></>}
+ {panel==='偏好设置'&&<><Assistant Avatar={Avatar}/><label>外观</label><div className="row">{[[Monitor,'auto','系统'],[Sun,'light','浅色'],[Moon,'dark','深色']].map(([I,k,l])=><button key={k} className={mode===k?'sel':''} onClick={()=>F(k)}><I/>{l}</button>)}</div><button data-services="" onClick={()=>P('模型')}><Gauge/>模型与路由</button><button onClick={()=>P('归档会话')}><Archive/>归档会话</button></>}
  </div></aside>}
   {toast&&<div className="toast">{toast}</div>}</div>
 }

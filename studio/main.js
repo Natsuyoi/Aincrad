@@ -77,7 +77,9 @@ async function discover(){if(test&&!process.argv.includes('--real-model'))return
  for(const cfg of meter.sources())if(!services.has(cfg.name))services.set(cfg.name,{p:{kind:'custom20'},id:cfg.id})
  models=[...new Set([...models,...services.keys()])]
  refresh()}
-const role={a:'你是 Asuna，亲切干练的私人助理。用简洁自然的中文直接回应，不编造执行结果。',b:'你是Mira，负责提出具体可行的方案。',c:'你是Kai，独立检查边界、遗漏和风险，给出改进建议。'}
+const assistantDefault='你是 Asuna，个人助理和团队调度员。用简洁自然的中文回应，主动理清优先级，尊重用户的决定。区分建议、待审批与已完成的工作，不编造执行结果。'
+const preference=()=>db.prepare('SELECT instructions FROM assistant_local WHERE id=1').get()?.instructions||''
+const role={get a(){return preference()||assistantDefault},b:'你是Mira，负责提出具体可行的方案。',c:'你是Kai，独立检查边界、遗漏和风险，给出改进建议。'}
 async function infer(member,model,request,history,signal,emit=()=>{},allowMemory=true,picture=null,expert=null){
  const instruction=expert?.persona?('你是'+expert.name+'，负责'+expert.skill+'。'+expert.persona+'。本轮必须遵守指定输出格式。'):role[member]
  const start=Date.now()
@@ -265,6 +267,11 @@ async function next(thread){
 }
 async function handle(op,v,internal=false,owner=win){
  const win=owner
+ if(op==='assistant.get')return {instructions:preference(),placeholder:assistantDefault}
+ if(op==='assistant.set'){
+ if(typeof v!=='string'||v.length>1200)throw Error('设定过长')
+ db.prepare('INSERT OR REPLACE INTO assistant_local VALUES(1,?)').run(v.trim());refresh();return true
+ }
  if(op==='approve22')return office.resolveGate(v)
  if(op==='reveal22')return office.reveal(profile,v)
  if(op==='windows23')return native23.list()
@@ -320,9 +327,26 @@ async function handle(op,v,internal=false,owner=win){
   const state=summary24()
   return localPet.speak(owner,state.running?'工作台还有任务正在执行。':state.completed?'工作台任务已完成，请查收。':'工作台目前空闲。')
  }
+ if(op==='barge'||op==='heardReply'||op==='decodePCM'){
+  if(dialogue?.owner!==owner)throw Error('未开启对话')
+  if(op==='barge'){
+   dialogue.pending=null
+   if(turn24?.owner===owner)turn24.abort.abort()
+   localPet.stop(owner);return true
+  }
+  if(op==='heardReply'){
+   if(dialogue.pending){dialogue.history.push(...dialogue.pending);dialogue.history=dialogue.history.slice(-6);dialogue.pending=null}
+   return true
+  }
+  if(!(v instanceof Int16Array)||!v.length||v.length>240000)throw Error('无效音频')
+  const text=await localPet.decode(owner,Buffer.from(v.buffer,v.byteOffset,v.byteLength))
+  if(typeof text!=='string')throw Error('识别失败')
+  if(test)console.log('decoded nonempty',!!text)
+  return text
+ }
  if(op==='talkBegin'){
   if(!windows.has(owner)||dialogue||petBusy||(!test&&!owner.isFocused()))throw Error('当前不能开始对话')
-  dialogue={owner,history:[],rounds:0,timer:setTimeout(()=>stopDialogue(owner),300000)}
+  dialogue={owner,plays:0,cuts:0,history:[],rounds:0,timer:setTimeout(()=>stopDialogue(owner),300000)}
   return true
  }
  if(op==='talkEnd'){stopDialogue(owner);return true}
@@ -342,7 +366,7 @@ async function handle(op,v,internal=false,owner=win){
  if(op==='petHealth')return team17.health()
  if(op==='petChat'||op==='localChat'){
   const local=op==='localChat',voice=local&&v?.voice===true
-  const active=local&&v?.loop?dialogue:null
+  const duplex=!!v?.duplex,active=local&&v?.loop?dialogue:null
   if((dialogue||v?.loop)&&(!active||active.owner!==owner||active.rounds>=8))throw Error('请先结束对话')
   if(local)v=v?.text
   if(petBusy||typeof v!=='string'||!v.trim()||v.length>3000)throw Error('桌宠忙或消息无效')
@@ -350,7 +374,7 @@ async function handle(op,v,internal=false,owner=win){
   const abort=new AbortController(),cancel=()=>abort.abort()
   turn24={owner,abort};owner.once('closed',cancel);notify24({kind:'busy',value:true})
   try{
-   const response=await team17.pet(v,AbortSignal.any([abort.signal,AbortSignal.timeout(165000)]),local,active?.history)
+   const response=await team17.pet(v,AbortSignal.any([abort.signal,AbortSignal.timeout(165000)]),local,active?.history,role.a)
    if(voice){
     try{response.audio=[await localPet.speak(owner,response.text.slice(0,160),abort.signal)]}catch{}
    }
@@ -358,7 +382,7 @@ async function handle(op,v,internal=false,owner=win){
    abort.signal.throwIfAborted()
    if(active){
     if(active!==dialogue)throw Error('已停止')
-    active.history.push({role:'user',content:v.slice(0,800)},{role:'assistant',content:response.text.slice(0,800)})
+    const pair=[{role:'user',content:v.slice(0,800)},{role:'assistant',content:response.text.slice(0,800)}];if(duplex)active.pending=pair;else active.history.push(...pair)
     active.history=active.history.slice(-6)
     response.round=++active.rounds
     if(test)console.log('volatile dialogue',response.round,'messages',active.history.length)
@@ -608,6 +632,7 @@ app.whenReady().then(async()=>{
  db.exec('PRAGMA busy_timeout=8000');if(test)db.exec('PRAGMA journal_mode=WAL')
  db.exec("CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,thread TEXT,title TEXT,member TEXT,question TEXT,model TEXT,other TEXT,team INTEGER,status TEXT,answer TEXT,trace TEXT);CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY,member TEXT,body TEXT);UPDATE tasks SET status='blocked',answer='上次已中断，请检查后重试' WHERE status IN ('ready','dispatched')")
  init(db)
+ db.exec('CREATE TABLE IF NOT EXISTS assistant_local(id INTEGER PRIMARY KEY,instructions TEXT NOT NULL)')
  knowledge=createRequire(__filename)('../knowledge18.cjs').create(db,refresh,m=>Object.hasOwn(role,m)||roster.list().some(x=>x.id===m))
  hub=createRequire(__filename)('../hub19.cjs').create({db,refresh,normalize:normalizeMcpToolsListMessage,valid:m=>Object.hasOwn(role,m)||roster.list().some(x=>x.id===m)})
  roster=team17.create({db,models:()=>models,refresh})
@@ -616,10 +641,16 @@ app.whenReady().then(async()=>{
  db.exec('CREATE TABLE IF NOT EXISTS cooldown(model TEXT PRIMARY KEY,until INTEGER)')
  meter=createRequire(__filename)('../route20.cjs').create({db,safeStorage,spent:spentLimitWindowsUntil,refresh,models:()=>models})
  routing=router({store:{get:m=>all('SELECT until FROM cooldown WHERE model=?',m)[0]?.until,set:(m,t)=>run('INSERT OR REPLACE INTO cooldown VALUES (?,?)',m,t),delete:m=>run('DELETE FROM cooldown WHERE model=?',m)}})
+ const micOK=(wc,permission,details={})=>permission==='media'&&!!wc&&dialogue?.owner.webContents===wc&&
+ !test&&details.isMainFrame!==false&&
+ (!details.mediaTypes||details.mediaTypes.every(t=>t==='audio'))&&details.mediaType!=='video'
+ const session24=createRequire(__filename)('electron').session.defaultSession
+ session24.setPermissionRequestHandler((wc,p,cb,details)=>cb(micOK(wc,p,details)))
+ session24.setPermissionCheckHandler((wc,p,origin,details)=>micOK(wc,p,details))
  ipcMain.handle('studio',(e,op,v)=>{
   const w=BrowserWindow.fromWebContents(e.sender)
   if(!w||!windows.has(w)||w.isDestroyed()||e.sender.isDestroyed()||e.senderFrame!==e.sender.mainFrame)return
-  if(windows.get(w).compact&&!['micDevices','talkBegin','talkEnd','localReady','localChat','petChat','petHealth','petHome','petStop','dictate24','petSummary','petPin','petRead'].includes(op))throw Error('请在工作台操作')
+  if(windows.get(w).compact&&!['decodePCM','barge','heardReply','probeEvent','samplePCM','micDevices','talkBegin','talkEnd','localReady','localChat','petChat','petHealth','petHome','petStop','dictate24','petSummary','petPin','petRead'].includes(op))throw Error('请在工作台操作')
   return handle(op,v,false,w)
  })
  const discovery=scan()

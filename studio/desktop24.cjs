@@ -15,3 +15,5 @@ function run(owner,mode,text=''){
  })
 }
 module.exports={stop,microphones:async()=>[],listen:async(owner,fixture)=>(await run(owner,fixture?'fixture':'listen')).toString('utf8'),speak:(owner,text)=>run(owner,'speak',text)}
+
+module.exports.decode=async(owner,pcm)=>(await run(owner,'pcm',pcm)).toString('utf8')

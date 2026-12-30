@@ -1,0 +1,116 @@
+import {measureDictationAudioChunk} from '../src/shared/speech/dictation/dictation-audio-meter'
+import {watchDictationSilence} from '../src/shared/speech/dictation/dictation-silence-stop'
+import {rewrite} from './wordsB1'
+
+// A single continuous, echo-cancelled capture feeds both segmentation and interruption.
+export function duplex({phase,note,heard,end,terms=[]}){
+ let lastMeter=0,dead=false,stream,ctx,node,input,output,revision=0,chain=Promise.resolve(),watch,clock,last=performance.now()
+ let paused=null,offset=0,began=0,cut=false
+ let preroll=[],frames=[],loud=0,quiet=0,floor=.002,turns=0,fixture=false,probe=false,second=false
+ const current=id=>!dead&&id===revision
+ function silence(){paused=null;offset=0;if(output){output.onended=null;output.stop();output.disconnect();output=null}}
+ function release(){
+ if(dead)return
+ dead=true;revision++;silence();watch?.();clearTimeout(clock)
+ if(node){node.onaudioprocess=null;node.disconnect()}
+ input?.disconnect();stream?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{})
+ frames=[];preroll=[];window.removeEventListener('blur',lost)
+ }
+ function lost(){if(!dead)end('已停止收音')}
+ function interrupt(){
+ revision++
+ if(output){
+ paused=output.buffer;offset+=Math.max(0,ctx.currentTime-began);output.onended=null;output.stop();output.disconnect();output=null;cut=true
+ }else if(!paused)desk.call('barge').catch(lost)
+ phase('mic')
+ }
+ function discard(){silence();note('')
+ desk.call('barge').catch(lost)
+ }
+ async function respond(id,pcm){
+ if(!current(id))return
+ phase('decode')
+ const text=rewrite(await desk.call('decodePCM',pcm),terms).trim()
+ if(!current(id))return
+ if(!text){if(paused&&offset<paused.duration){play(paused);return}phase('mic');return}
+ if(cut&&probe)desk.call('probeEvent','cut')
+ cut=false;discard()
+ if(/^(请)?(结束对话|停止对话|退出对话|再见)[。！.!？?]*$/.test(text)){lost();return}
+ heard(text);phase('chat')
+ const r=await desk.call('localChat',{text,voice:true,loop:true,duplex:true})
+ if(!current(id))return
+ note(r.text);turns++
+ if(!r.audio?.[0]?.length){end('语音合成不可用，已停止收音');return}
+ const buf=await ctx.decodeAudioData(new Uint8Array(r.audio[0]).buffer)
+ if(!current(id))return
+ play(buf)
+ }
+ function play(buf){
+ paused=null;began=ctx.currentTime
+ const player=ctx.createBufferSource()
+ output=player;player.buffer=buf;player.connect(ctx.destination)
+ player.onended=()=>{if(output!==player||dead)return;output=null;offset=0;cut=false;player.disconnect()
+ desk.call('heardReply').catch(lost);phase('mic');last=performance.now()
+ if(turns>=8)end('本次已完成 8 轮')}
+ phase('speak');player.start(0,offset)
+ if(probe&&!offset)desk.call('probeEvent','playing')
+ if(fixture&&!second){const id=revision;second=true;setTimeout(()=>{if(current(id))sample(1).catch(lost)},130)}
+ }
+ function accept(chunk){
+ if(dead)return
+ const x=new Float32Array(chunk)
+ const {rms,peak}=measureDictationAudioChunk(x)
+ if(performance.now()-lastMeter>85){
+ lastMeter=performance.now();window.dispatchEvent(new CustomEvent('duplex-level',{detail:Math.min(1,rms*10)}))
+ }
+ const voiced=rms>Math.max(output ? .009 : .0045,floor*2.6)&&peak>.011
+ if(!frames.length){
+ preroll.push(x);if(preroll.length>14)preroll.shift()
+ if(!voiced){floor=Math.min(.012,.96*floor+.04*rms);loud=0;return}
+ if(++loud<(output?5:4))return
+
+ interrupt();frames=preroll;preroll=[];loud=0;quiet=0
+ }else frames.push(x)
+ if(voiced){last=performance.now();quiet=0}else quiet++
+ if(quiet<22&&frames.length<460)return
+ const pcm=new Int16Array(frames.length*512)
+ frames.forEach((f,k)=>{for(let m=0;m<f.length;m++)pcm[k*512+m]=Math.round(Math.min(1,Math.max(-1,f[m]))*32767)})
+ frames=[];quiet=0
+ const id=revision
+ chain=chain.then(()=>respond(id,pcm)).catch(()=>{if(current(id))end('对话已停止，请检查识别组件和模型服务')})
+ }
+ async function sample(n){
+ const bytes=await desk.call('samplePCM',n)
+ const buf=await ctx.decodeAudioData(new Uint8Array(bytes).buffer)
+ const f=buf.getChannelData(0)
+ for(let k=0;k<f.length;k+=512)accept(f.subarray(k,k+512))
+ for(let k=0;k<26;k++)accept(new Float32Array(512))
+ }
+ async function begin(){
+ try{
+ if(!await desk.call('localReady'))throw Error()
+ if(dead)return
+ const access=await desk.call('talkBegin')
+ if(dead){desk.call('talkEnd');return}
+ fixture=access==='fixture';probe=fixture||access==='live'
+ ctx=new AudioContext({sampleRate:16000});await ctx.resume()
+ if(dead)return
+ if(ctx.sampleRate!==16000)throw Error()
+ watch=watchDictationSilence(()=>last,()=>performance.now(),60000,lost)
+ clock=setTimeout(lost,access==='live'?30000:300000)
+ window.addEventListener('blur',lost)
+ if(fixture){await sample(0);return}
+ const device=access==='live'?'':localStorage.getItem('duplex.input')
+ stream=await navigator.mediaDevices.getUserMedia({audio:{...(device?{deviceId:{exact:device}}:{}),channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})
+ if(dead){stream.getTracks().forEach(t=>t.stop());return}
+ input=ctx.createMediaStreamSource(stream)
+ node=ctx.createScriptProcessor(512,1,1)
+ node.onaudioprocess=e=>accept(e.inputBuffer.getChannelData(0))
+ stream.getAudioTracks()[0].onended=lost
+ input.connect(node);node.connect(ctx.destination);phase('mic')
+ if(probe)desk.call('probeEvent','open')
+ }catch{if(!dead)end('请检查麦克风权限和本机模型')}
+ }
+ begin()
+ return {release,interrupt}
+}

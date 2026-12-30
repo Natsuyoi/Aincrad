@@ -7,7 +7,7 @@ module.exports=async(win,app)=>{
  console.log('PASS Folio via local model',result.model,result.tokens);app.exit(0);return
  }
  for(const n of ['workspace','commands']){
- if(n==='commands')await v.executeJavaScript('document.querySelector(\'button[title*="Ctrl+K"]\').click()')
+ if(n==='commands')await v.executeJavaScript("document.querySelector('[data-nav18=命令与搜索]').click()")
  await wait(700);v.invalidate();await wait(240)
  const img=await v.capturePage(undefined,{stayHidden:true,stayAwake:true})
  if(img.isEmpty())throw Error(n)

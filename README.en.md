@@ -22,4 +22,6 @@ Built with components from [Orca](https://github.com/stablyai/orca) and the prov
 
 ### Voice chat
 
-Open 团队 (Team), select Asuna and confirm microphone access. Requires Windows zh-CN speech recognition and synthesis and a local Ollama model. Defaults to the first detected local chat model. Turn-taking stops on focus loss, manual stop, eight rounds or five minutes.
+Open 团队 (Team), select Asuna and confirm microphone access. Requires Windows zh-CN speech recognition and synthesis and a local Ollama model. Defaults to the first detected local chat model. You can interrupt playback. Capture stops after 60 seconds of silence or on focus loss, manual stop, eight rounds or five minutes.
+
+Use the bottom-left Asuna button to customize the local portrait, microphone and persona. Only import artwork you may use. Private media and prompts are not bundled. Live microphone interruption is still under validation.
