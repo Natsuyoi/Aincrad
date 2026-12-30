@@ -80,7 +80,9 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  parser.finish()
  const ref=getWorktreeGitIdentityDisplay(parser.branch)
  const label=ref?.kind==='branch'?ref.branchName:ref?.sourceControlLabel||'未提交'
- return {count:changes.length,items:changes.slice(0,60),label,head:parser.branch.head?.slice(0,7),tracking:parser.branch.upstreamAheadBehind}
+ const filter=String(v.filter??'').trim().toLowerCase().slice(0,128)
+ const rows=filter?changes.filter(x=>x.file.toLowerCase().includes(filter)):changes
+ return {count:changes.length,matched:rows.length,filter,items:rows.slice(0,60),label,head:parser.branch.head?.slice(0,7),tracking:parser.branch.upstreamAheadBehind}
  }
  const slot=v.slot??0
  if(!Number.isInteger(slot)||slot<0||slot>3)throw Error('终端编号无效')
@@ -143,7 +145,7 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  t.queue+=s
  if(t.queue.length>524288&&!t.paused){child.pause();t.paused=true}
  })
- child.onExit(({exitCode})=>{t.exited=true;t.queue+='\r\n[exit '+exitCode+']\r\n'})
+ child.onExit(({exitCode})=>{t.exited=true;t.exitCode=exitCode;t.queue+='\r\n[exit '+exitCode+']\r\n'})
  return
  }
  if(['drain','input','resize'].includes(action)){
@@ -152,7 +154,7 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  if(action==='drain'){
  const data=t.queue.slice(0,65536);t.queue=t.queue.slice(data.length)
  if(!t.exited&&t.paused&&t.queue.length<65536){t.child.resume();t.paused=false}
- return data
+ return v.withState===true?{data,done:t.exited&&!t.queue.length,code:t.exitCode}:data
  }
  if(t.exited)return
  if(action==='resize'){
