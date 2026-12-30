@@ -7,9 +7,26 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: aincrad-community-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
 jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: studio
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check:changed
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +54,7 @@ jobs:
           if-no-files-found: error
   release:
     if: github.event_name == 'push' && github.ref == 'refs/tags/v2.0.0'
-    needs: build
+    needs: [source, build]
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:

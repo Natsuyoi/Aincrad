@@ -29,10 +29,14 @@ export function duplex({phase,note,heard,end,terms=[]}){
  }
  async function respond(id,pcm){
  if(!current(id))return
+ if(turns>=8){end('本次已完成 8 轮');return}
  phase('decode')
  const text=rewrite(await desk.call('decodePCM',pcm),terms).trim()
  if(!current(id))return
- if(!text){if(paused&&offset<paused.duration){play(paused);return}phase('mic');return}
+ if(!text){
+  if(paused&&offset<paused.duration){play(paused);return}
+  silence();cut=false;phase('mic');return
+ }
  if(cut&&probe)desk.call('probeEvent','cut')
  cut=false;discard()
  if(/^(请)?(结束对话|停止对话|退出对话|再见)[。！.!？?]*$/.test(text)){lost();return}
