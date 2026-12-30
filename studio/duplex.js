@@ -51,7 +51,10 @@ export function duplex({phase,note,heard,end,terms=[]}){
   // The Windows worker is now free. Decode before starting stale audio.
   while(current(id)&&queued.length){
    const extra=await desk.call('decodePCM',queued.shift()).catch(()=>'')
-   if(extra?.trim())next=extra
+   if(!extra?.trim())continue
+   if(/^(请)?(结束对话|停止对话|退出对话|再见)[。！.!？?]*$/.test(extra.trim())){next=extra.trim();queued.length=0;break}
+   next=(next+' '+extra.trim()).trim()
+   if(next.length>=1000)break
   }
  }
  finally{generating=false}

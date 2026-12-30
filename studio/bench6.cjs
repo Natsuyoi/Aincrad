@@ -82,7 +82,8 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  const label=ref?.kind==='branch'?ref.branchName:ref?.sourceControlLabel||'未提交'
  const filter=String(v.filter??'').trim().toLowerCase().slice(0,128)
  const rows=filter?changes.filter(x=>x.file.toLowerCase().includes(filter)):changes
- return {count:changes.length,matched:rows.length,filter,items:rows.slice(0,60),label,head:parser.branch.head?.slice(0,7),tracking:parser.branch.upstreamAheadBehind}
+ const page=Math.min(Number.isSafeInteger(v.page)&&v.page>0?v.page:0,Math.max(0,Math.ceil(rows.length/60)-1))
+ return {count:changes.length,matched:rows.length,filter,page,items:rows.slice(page*60,page*60+60),label,head:parser.branch.head?.slice(0,7),tracking:parser.branch.upstreamAheadBehind}
  }
  const slot=v.slot??0
  if(!Number.isInteger(slot)||slot<0||slot>3)throw Error('终端编号无效')
