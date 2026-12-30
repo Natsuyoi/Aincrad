@@ -19,7 +19,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  }
  async function stop(){
  await call('stop',{id:w.id,slot})
- Slots(slots.filter(i=>i!==slot));Slot(-1)
+ const left=slots.filter(i=>i!==slot);Slots(left);Slot(left.at(-1)??-1)
  }
  async function preview(){
  if(url){Show(!show);return}
@@ -40,8 +40,8 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  async function job(fn){if(busy)return;E('');B(true);try{await fn()}catch(e){E(e.message)}finally{B(false)}}
  function read(file){if(safe())job(async()=>{const d=await call('read',{id:w.id,file});D({...d,file});T(d.text);showFiles(false)})}
  function save(){if(dirty)job(async()=>{const hash=await call('save',{id:w.id,file:doc.file,hash:doc.hash,text});D({...doc,text,hash});if(url&&doc.file.startsWith('frontend/'))Stamp(x=>x+1)})}
- function action(a){job(async()=>{Slot(-1)
- O('执行中…');O(await call(a,{id:w.id}))})}
+ function action(a,file){job(async()=>{Slot(-1)
+ O('执行中…');O(await call(a,{id:w.id,file}))})}
  const group={}
  for(const f of w?.files||[])if(f.toLowerCase().includes(filter.toLowerCase()))(group[f.slice(0,f.lastIndexOf('/')+1)||'/']??=[]).push(f)
  return <div className="wb6" role="dialog" aria-label="开发工作区">
@@ -50,7 +50,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  <div className="row"><strong>本地变更 · {status.count}</strong><div className="grow"/><button disabled={busy} onClick={()=>job(async()=>setStatus(await call('status',{id:w.id})))}>刷新</button><button onClick={()=>setStatus(null)}>关闭</button></div>
  <small title={w.dir}>{target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'} · {w.head}</small>
  {!status.count&&<p>工作树干净</p>}
- {status.items.map(row=><div className="gitFile21" key={row.file}><code title={row.code}>{row.code==='??'?'未跟踪':row.code.trim()}</code><span>{row.file}</span></div>)}
+ {status.items.map(row=><div className="gitFile21" key={row.file}><code title={row.code}>{row.code==='??'?'未跟踪':row.code.trim()}</code><span title={row.file}>{row.file}</span>{w.files.includes(row.file)&&!row.code.includes('D')&&<button disabled={busy} data-open-change={row.file} onClick={()=>{setStatus(null);read(row.file)}}>打开</button>}{row.code!=='??'&&<button disabled={busy} data-diff-file={row.file} onClick={()=>{setStatus(null);action('diff',row.file)}}>差异</button>}</div>)}
  {status.count>60&&<small>仅显示前 60 项</small>}</section>}<div className="grow"/>
   {w&&<><button className={show?'tint':''} data-live10="" disabled={loading} onClick={preview}><Globe/>{loading?'正在启动…':show?'隐藏预览':url?'查看预览':'实时预览'}</button><button disabled={busy||!!url||loading} onClick={()=>action('install')}>安装依赖</button><button disabled={busy||!!url} onClick={()=>action('test')}><FlaskConical/>测试</button><button onClick={()=>action('diff')}><GitCompare/>差异</button></>}
  <button data-min11="" onClick={minimize}><PanelBottom/>收起</button><button onClick={()=>{if(safe())close()}}>关闭</button></header>
@@ -83,7 +83,7 @@ function Terminal({id,slot,active,error}){
  const x=new Xterm({fontFamily:'Consolas, monospace',fontSize:13,scrollback:4000,cursorBlink:true,theme:{background:'#171923',foreground:'#dde3f0'},allowProposedApi:false})
  const fit=new FitAddon()
  term.current=x;x.loadAddon(fit);x.open(host.current)
- let alive=true,timer
+ let alive=true,timer,idle=0
  const send=(name,v)=>call(name,{id,slot,...v}).catch(e=>{if(alive)error(e.message)})
  x.onData(data=>{for(let i=0;i<data.length;i+=32768)send('input',{data:data.slice(i,i+32768)})})
  x.onResize(size=>send('resize',size))
@@ -92,12 +92,13 @@ function Terminal({id,slot,active,error}){
  async function poll(){
  const data=await send('drain')
  if(!alive||data===undefined)return
+ if(data)idle=0
  if(data)x.write(data,()=>{if(!alive)return
  const b=x.buffer.active
  const screen=Array.from({length:x.rows},(_,i)=>b.getLine(b.baseY+i)?.translateToString(true)||'').join(' ')
  Trust(/Review hooks|Continue without trusting|Trust and continue|信任并继续/i.test(screen))
  timer=setTimeout(poll,8)})
- else timer=setTimeout(poll,65)
+ else timer=setTimeout(poll,++idle<5?65:host.current?.getClientRects().length?100:500)
  }
  poll()
  return ()=>{alive=false;clearTimeout(timer);ro.disconnect();x.dispose()}

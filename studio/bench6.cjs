@@ -154,7 +154,14 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  return
  }
  return lockTree(dir,undefined,async()=>{
- if(action==='diff')return (await git(dir,'diff','--no-ext-diff','--no-color','HEAD','--')).slice(0,150000)||'暂无已跟踪文件差异'
+ if(action==='diff'){
+ const args=['--no-pager','--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color','HEAD','--']
+ if(v.file!==undefined){
+  if(!eligible(v.file))throw Error('文件不在允许范围')
+  args.push(v.file)
+ }
+ return (await git(dir,...args)).slice(0,150000)||'暂无已跟踪文件差异'
+ }
  if(action==='read'||action==='save'){
  const f=checked(dir,v.file),s=fs.readFileSync(f,'utf8')
  if(action==='read')return {text:s,hash:hash(s)}
