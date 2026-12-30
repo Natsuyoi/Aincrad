@@ -5,8 +5,8 @@ import {rewrite} from './wordsB1'
 // A single continuous, echo-cancelled capture feeds both segmentation and interruption.
 export function duplex({phase,note,heard,end,terms=[]}){
  let lastMeter=0,dead=false,stream,ctx,node,input,output,revision=0,chain=Promise.resolve(),watch,clock,last=performance.now()
- let paused=null,offset=0,began=0,cut=false
- let preroll=[],frames=[],loud=0,quiet=0,floor=.002,turns=0,fixture=false,probe=false,second=false
+ let generating=false,paused=null,offset=0,began=0,cut=false
+ let preroll=[],frames=[],loud=0,quiet=0,floor=.0006,turns=0,fixture=false,probe=false,second=false
  const current=id=>!dead&&id===revision
  function silence(){paused=null;offset=0;if(output){output.onended=null;output.stop();output.disconnect();output=null}}
  function release(){
@@ -34,6 +34,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  const text=rewrite(await desk.call('decodePCM',pcm),terms).trim()
  if(!current(id))return
  if(!text){
+  if(output)return // deferred noise must not stop playback that has since started
   if(paused&&offset<paused.duration){play(paused);return}
   silence();cut=false;phase('mic');return
  }
@@ -41,7 +42,10 @@ export function duplex({phase,note,heard,end,terms=[]}){
  cut=false;discard()
  if(/^(请)?(结束对话|停止对话|退出对话|再见)[。！.!？?]*$/.test(text)){lost();return}
  heard(text);phase('chat')
- const r=await desk.call('localChat',{text,voice:true,loop:true,duplex:true})
+ generating=true
+ let r
+ try{r=await desk.call('localChat',{text,voice:true,loop:true,duplex:true})}
+ finally{generating=false}
  if(!current(id))return
  note(r.text);turns++
  if(!r.audio?.[0]?.length){end('语音合成不可用，已停止收音');return}
@@ -67,13 +71,16 @@ export function duplex({phase,note,heard,end,terms=[]}){
  if(performance.now()-lastMeter>85){
  lastMeter=performance.now();window.dispatchEvent(new CustomEvent('duplex-level',{detail:Math.min(1,rms*10)}))
  }
- const voiced=rms>Math.max(output ? .009 : .0045,floor*2.6)&&peak>.011
+ const voiced=rms>Math.max(output ? .006 : .0015,floor*2.6)&&peak>(output ? .011:.003)
  if(!frames.length){
  preroll.push(x);if(preroll.length>14)preroll.shift()
- if(!voiced){floor=Math.min(.012,.96*floor+.04*rms);loud=0;return}
- if(++loud<(output?5:4))return
+ if(!voiced){floor=Math.min(.012,.96*floor+.04*rms);loud=Math.max(0,loud-2);return}
+ if(++loud<(output?5:3))return
 
- interrupt();frames=preroll;preroll=[];loud=0;quiet=0
+ // Windows speech uses a single worker. Defer decoding until TTS releases it.
+ // A noise burst while generating must not cancel an unplayed answer.
+ if(!generating)interrupt()
+ frames=preroll;preroll=[];loud=0;quiet=0
  }else frames.push(x)
  if(voiced){last=performance.now();quiet=0}else quiet++
  if(quiet<22&&frames.length<460)return
