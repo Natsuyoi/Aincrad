@@ -8,6 +8,7 @@ const call=(action,v)=>window.desk.call('bench.'+action,v)
 export function Bench({assistant,models=[],target,close,compose,minimize,switcher}){
  const [w,W]=useState(null),[doc,D]=useState(null),[text,T]=useState(''),[filter,F]=useState(''),[out,O]=useState(''),[busy,B]=useState(false),[pair,P]=useState(['','']),[err,E]=useState('')
  const [status,setStatus]=useState(null)
+ const tools=useRef({})
  const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
  useEffect(()=>{call('open',target).then(W).catch(e=>E(e.message))},[])
  useEffect(()=>{if(w)return ()=>{call('dispose',{id:w.id}).catch(()=>{})}},[w])
@@ -15,6 +16,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  const i=[0,1,2,3].find(k=>!slots.includes(k))
  if(i===undefined)return
  await call('start',{id:w.id,slot:i,tool})
+ tools.current[i]=tool
  Slots(a=>[...a,i]);Slot(i)
  }
  async function stop(){
@@ -40,17 +42,20 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  async function job(fn){if(busy)return;E('');B(true);try{await fn()}catch(e){E(e.message)}finally{B(false)}}
  function read(file){if(safe())job(async()=>{const d=await call('read',{id:w.id,file});D({...d,file});T(d.text);showFiles(false)})}
  function save(){if(dirty)job(async()=>{const hash=await call('save',{id:w.id,file:doc.file,hash:doc.hash,text});D({...doc,text,hash});if(url&&doc.file.startsWith('frontend/'))Stamp(x=>x+1)})}
- function action(a,file){job(async()=>{Slot(-1)
- O('执行中…');O(await call(a,{id:w.id,file}))})}
- const group={}
- for(const f of w?.files||[])if(f.toLowerCase().includes(filter.toLowerCase()))(group[f.slice(0,f.lastIndexOf('/')+1)||'/']??=[]).push(f)
+ function action(a,file,area){job(async()=>{Slot(-1)
+ O('执行中…');O(await call(a,{id:w.id,file,area}))})}
+ const group=React.useMemo(()=>{
+ const group=Object.create(null),needle=filter.toLowerCase()
+ for(const f of w?.files||[])if(f.toLowerCase().includes(needle))(group[f.slice(0,f.lastIndexOf('/')+1)||'/']??=[]).push(f)
+ return group
+ },[w,filter])
  return <div className="wb6" role="dialog" aria-label="开发工作区">
  <header><button className="files16" onClick={()=>showFiles(!filesOpen)} aria-expanded={filesOpen}>文件</button>{switcher}<button aria-expanded={!!status} data-git21="" title={w?.dir} disabled={busy||!w} onClick={()=>job(async()=>setStatus(status?null:await call('status',{id:w.id})))}>Git · {w?.head||'…'}</button>
  {status&&<section data-git-panel="" aria-label="Git 本地变更" className="gitPanel21">
  <div className="row"><strong>本地变更 · {status.count}</strong><div className="grow"/><button disabled={busy} onClick={()=>job(async()=>setStatus(await call('status',{id:w.id})))}>刷新</button><button onClick={()=>setStatus(null)}>关闭</button></div>
- <small title={w.dir}>{target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'} · {w.head}</small>
+ <small title={w.dir}>{target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'} · {status.label} · {status.head}{status.tracking&&(" ↑"+status.tracking.ahead+" ↓"+status.tracking.behind)}</small>
  {!status.count&&<p>工作树干净</p>}
- {status.items.map(row=><div className="gitFile21" key={row.file}><code title={row.code}>{row.code==='??'?'未跟踪':row.code.trim()}</code><span title={row.file}>{row.file}</span>{w.files.includes(row.file)&&!row.code.includes('D')&&<button disabled={busy} data-open-change={row.file} onClick={()=>{setStatus(null);read(row.file)}}>打开</button>}{row.code!=='??'&&<button disabled={busy} data-diff-file={row.file} onClick={()=>{setStatus(null);action('diff',row.file)}}>差异</button>}</div>)}
+ {status.items.map(row=><div className="gitFile21" key={row.file}><code title={row.code}>{row.conflict?'冲突':row.code==='??'?'未跟踪':row.code[0]===' '?'未暂存':row.code[1]===' '?'已暂存':'两处修改'}</code><span title={row.file}>{row.file}</span>{w.files.includes(row.file)&&!row.code.includes('D')&&<button disabled={busy} data-open-change={row.file} onClick={()=>{setStatus(null);read(row.file)}}>打开</button>}{row.allowed&&row.code!=='??'&&<button disabled={busy} data-diff-file={row.file} onClick={()=>{setStatus(null);action('diff',row.file)}}>差异</button>}{row.allowed&&!row.conflict&&row.code!=='??'&&row.code[0]!==' '&&row.code[1]!==' '&&<><button disabled={busy} data-index21="" onClick={()=>{setStatus(null);action('diff',row.file,'index')}}>暂存区</button><button disabled={busy} data-working21="" onClick={()=>{setStatus(null);action('diff',row.file,'worktree')}}>工作区</button></>}</div>)}
  {status.count>60&&<small>仅显示前 60 项</small>}</section>}<div className="grow"/>
   {w&&<><button className={show?'tint':''} data-live10="" disabled={loading} onClick={preview}><Globe/>{loading?'正在启动…':show?'隐藏预览':url?'查看预览':'实时预览'}</button><button disabled={busy||!!url||loading} onClick={()=>action('install')}>安装依赖</button><button disabled={busy||!!url} onClick={()=>action('test')}><FlaskConical/>测试</button><button onClick={()=>action('diff')}><GitCompare/>差异</button></>}
  <button data-min11="" onClick={minimize}><PanelBottom/>收起</button><button onClick={()=>{if(safe())close()}}>关闭</button></header>
@@ -64,7 +69,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
   <div className="pair11" style={{gridTemplateColumns:show?sizes[1]+'% 6px minmax(0,1fr)':'1fr'}}>{show&&<Seam kind="grip11" axis="x" ratio={sizes[1]/100} reset={0.48} reverse={false} set={v=>resize(1,v)}/>}{url&&<div className="live10"  hidden={!show}><header><small className="grow">{url}</small><button onClick={()=>Stamp(x=>x+1)}>刷新</button><button onClick={()=>call('previewStop',{id:w.id}).then(()=>{Url('');Show(false)}).catch(e=>E(e.message))}>停止服务</button></header><iframe key={stamp} title="实时预览" sandbox="allow-scripts allow-forms allow-same-origin" referrerPolicy="no-referrer" src={url}/></div>}
  <div className="edit6" ><pre ref={ref}>{text.split('\n').map((_,i)=>i+1).join('\n')}</pre><textarea disabled={!doc} aria-label="源码编辑器" wrap="off" spellCheck={false} value={text} onScroll={e=>ref.current.scrollTop=e.target.scrollTop} onChange={e=>T(e.target.value)} onKeyDown={e=>{e.stopPropagation();if(e.ctrlKey&&e.key==='s'){e.preventDefault();save()}}}/></div>
  </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10">{assistant&&<button data-agent12="" className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Asuna</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
- {slots.map(i=><button key={i} title={w.dir} data-slot={i} className={slot===i?'tint':''} onClick={()=>Slot(i)}>终端 {i+1}</button>)}
+ {slots.map(i=><button key={i} title={w.dir} data-slot={i} className={slot===i?'tint':''} onClick={()=>Slot(i)}>{tools.current[i]==='PowerShell'?'终端':tools.current[i]} {i+1}</button>)}
  <button data-add10="" disabled={busy||slots.length===4} title="新建 PowerShell" onClick={()=>job(add)}><TerminalSquare/>终端</button><select aria-label="启动 CLI" data-cli111="" disabled={busy||slots.length===4} value="" onChange={e=>{const k=e.target.value;if(k)job(()=>add(k))}}><option value="">CLI</option><option>Codex</option><option value="DeepSeek Harness">DSH · 官方</option><option>DSH · Ollama</option>{models.filter(m=>m.startsWith('API · ')).map(m=><option key={m}>{'DSH → '+m}</option>)}</select><div className="grow"/>
  {slot>=0&&<button disabled={busy} onClick={()=>job(stop)}>结束终端</button>}</header>
  {assistant&&<div className="dock12" hidden={slot!==-2}>{React.cloneElement(assistant,{local:a=>{

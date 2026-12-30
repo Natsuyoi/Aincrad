@@ -13,6 +13,6 @@ const r=await es.build({plugins:main?[]:[hideFastPath],entryPoints:[main?'main.j
 console.log(Object.keys(r.metafile.inputs).filter(f=>f.startsWith('../src/')))
 }
 
-es.buildSync({stdin:{contents:"export {toLf,restoreEol,detectDominantEol} from '../src/shared/editor/saving/editor-line-endings'; export {FileInventoryBudget} from '../src/shared/file-listing/file-inventory-budget'; export {isLoopbackBrowserUrl} from '../src/shared/browser/navigation/loopback-browser-url'; export {BROWSER_WAIT_DEFAULT_TIMEOUT_MS,browserWaitRequestTimeoutMs} from '../src/shared/browser/automation/browser-wait-timeout'",resolveDir:__dirname},outfile:'out/guard7.cjs',platform:'node',bundle:true,format:'cjs'})
+es.buildSync({stdin:{contents:"export {StatusPorcelainParser} from '../src/shared/git/status/git-status-porcelain-parser';export {getWorktreeGitIdentityDisplay} from '../src/shared/worktree/row-display/git-identity-display';export {toLf,restoreEol,detectDominantEol} from '../src/shared/editor/saving/editor-line-endings'; export {FileInventoryBudget} from '../src/shared/file-listing/file-inventory-budget'; export {isLoopbackBrowserUrl} from '../src/shared/browser/navigation/loopback-browser-url'; export {BROWSER_WAIT_DEFAULT_TIMEOUT_MS,browserWaitRequestTimeoutMs} from '../src/shared/browser/automation/browser-wait-timeout'",resolveDir:__dirname},outfile:'out/guard7.cjs',platform:'node',bundle:true,format:'cjs'})
 
 })().catch(e=>{console.error(e);process.exitCode=1})

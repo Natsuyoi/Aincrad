@@ -62,14 +62,25 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  if(!opened.has(id))throw Error('请先打开工作区')
  const dir=root(profile,id)
  if(action==='status'){
- const raw=await git(dir,'--no-optional-locks','status','--porcelain=v1','-z','--untracked-files=normal')
- const items=raw.split('\0').filter(Boolean),changes=[]
+ const raw=await git(dir,'--no-optional-locks','status','--porcelain=v2','--branch','-z','--untracked-files=normal')
+ const {StatusPorcelainParser}=require('./out/guard7.cjs')
+ const {getWorktreeGitIdentityDisplay}=require('./out/guard7.cjs')
+ const parser=new StatusPorcelainParser(),items=raw.split('\0'),changes=[]
  for(let i=0;i<items.length;i++){
-  const row=items[i],code=row.slice(0,2)
-  changes.push({code,file:row.slice(3)})
-  if(/[RC]/.test(code))i++
+  const row=items[i]
+  if(!row)continue
+  if(row.startsWith('# ')){parser.update(row+'\n',0);continue}
+  const type=row[0],skip={'1':8,'2':9,'u':10,'?':1}[type]
+  if(!skip)throw Error('未知 Git 状态记录')
+  const file=row.split(' ').slice(skip).join(' ')
+  const code=type==='?'?'??':row.slice(2,4).replaceAll('.',' ')
+  changes.push({code,file,conflict:type==='u',allowed:eligible(file)})
+  if(type==='2')i++
  }
- return {count:changes.length,items:changes.slice(0,60)}
+ parser.finish()
+ const ref=getWorktreeGitIdentityDisplay(parser.branch)
+ const label=ref?.kind==='branch'?ref.branchName:ref?.sourceControlLabel||'未提交'
+ return {count:changes.length,items:changes.slice(0,60),label,head:parser.branch.head?.slice(0,7),tracking:parser.branch.upstreamAheadBehind}
  }
  const slot=v.slot??0
  if(!Number.isInteger(slot)||slot<0||slot>3)throw Error('终端编号无效')
@@ -155,7 +166,11 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  }
  return lockTree(dir,undefined,async()=>{
  if(action==='diff'){
- const args=['--no-pager','--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color','HEAD','--']
+ const args=['--no-pager','--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color']
+ if(v.area==='index')args.push('--cached')
+ else if(v.area===undefined)args.push('HEAD')
+ else if(v.area!=='worktree')throw Error('无效的差异范围')
+ args.push('--')
  if(v.file!==undefined){
   if(!eligible(v.file))throw Error('文件不在允许范围')
   args.push(v.file)
