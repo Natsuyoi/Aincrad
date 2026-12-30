@@ -1,0 +1,57 @@
+name: Windows community
+on:
+  push:
+    branches: [main]
+    tags: [v2.0.0]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - working-directory: studio
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          npm run check:changed
+      - run: gh release download v43.3.0 --repo electron/electron --pattern electron-v43.3.0-win32-x64.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: python scripts/package.py electron-v43.3.0-win32-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/*
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v2.0.0'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: dist
+      - run: |
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          gh release create v2.0.0 dist/Aincrad-2.0.0-x64.exe dist/SHA256SUMS.txt --verify-tag --title "Aincrad 2.0.0" --notes-file RELEASE.md
+        env:
+          GH_TOKEN: ${{ github.token }}

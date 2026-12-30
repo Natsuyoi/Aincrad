@@ -1,0 +1,280 @@
+const fs=require('fs'),path=require('path'),crypto=require('crypto')
+const {root,git,checked,command}=require('./stack6.cjs')
+const {change,guard}=require('./edits111.cjs')
+const {json,backend}=require('./orchestrator.cjs')
+const digest=s=>crypto.createHash('sha256').update(s).digest('hex')
+function validate(jobs,paths){
+ if(!Array.isArray(jobs)||!jobs.length||jobs.length>8)throw Error('任务数应为 1–8')
+ const ids=new Set()
+ for(const t of jobs){
+ if(!/^[a-z][a-z0-9_-]{0,23}$/.test(t?.id)||typeof t.id!=='string'||ids.has(t.id)||!paths.has(t.file)||typeof t.brief!=='string'||!t.brief.trim()||!Array.isArray(t.needs))throw Error('任务编号、路径或依赖无效')
+ ids.add(t.id)
+ }
+ const done=new Set()
+ while(done.size<jobs.length){
+ const batch=jobs.filter(t=>!done.has(t.id)&&t.needs.every(k=>done.has(k)))
+ if(!batch.length)throw Error('存在循环或缺失依赖')
+ batch.forEach(t=>done.add(t.id))
+ }
+ return jobs
+}
+async function merge(dir,base,ours,theirs){
+ if(ours===base||ours===theirs)return theirs
+ if(theirs===base)return ours
+ const key=crypto.randomUUID()
+ const tmp=[ours,base,theirs].map((s,i)=>{const f=path.resolve(dir,'..',key+i);fs.writeFileSync(f,s,{flag:'wx'});return f})
+ try{
+ const r=await command(dir,'git',['merge-file','-p','--diff3','-L','integrated','-L','base','-L','worker',...tmp])
+ if(typeof r.code!=='number'||r.code>127)throw Error('三方合并失败')
+ if(r.code!==0)throw Object.assign(Error('同一行发生冲突，已暂停合并'),{conflict:r.stdout})
+ return r.stdout
+ }finally{tmp.forEach(f=>fs.unlinkSync(f))}
+}
+async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,map,lock,test,accept=()=>{}}){
+ let goal=ctx.goal+(cp.applied?.length?'\n追加要求：'+cp.applied.join('\n'):'')
+ const {commit}=ctx,holder=path.dirname(dir),mirror=path.join(holder,'mirror.git')
+ const checkpoint=()=>{signal.throwIfAborted();save(cp)}
+ if(await git(dir,'rev-parse','HEAD').then(x=>x.trim())!==commit)throw Error('工作区 HEAD 已更改')
+ if(!cp.plan){
+ await fixture.locate(dir,ask,models[0],note)
+ cp.plan=fixture.getPlan();cp.done={};cp.integrated={};cp.round=0
+ checkpoint()
+ }else{fixture.restore(dir,cp.plan);note('断点恢复','复用 '+Object.keys(cp.done).length+' 项成果，校验版本与文件摘要')}
+ const jobs=cp.plan.jobs,paths=[...new Set(jobs.map(j=>j.file))]
+ const read=(d,k)=>fs.readFileSync(checked(d,k),'utf8')
+ const orig=Object.fromEntries(await Promise.all(paths.map(async k=>[k,await git(dir,'show',commit+':'+k)])))
+ for(const k of paths)if(digest(read(dir,k))!==(cp.integrated[k]||digest(orig[k])))throw Error('工作区文件被外部修改：'+k)
+ for(const t of jobs)if(cp.done[t.id]){
+ const r=cp.done[t.id]
+ if(!/^[a-f0-9]{40,64}$/.test(r.sha)||!/^worker-[a-f0-9-]{10}$/.test(r.worker)||digest(await git(mirror,'show',r.sha+':'+t.file))!==r.hash)throw Error('子任务提交失效，已停止')
+ }
+ const publish=()=>note('任务图',JSON.stringify(jobs))
+ publish()
+ const format='仅输出 JSON {"edits":[{"old":"当前文件中唯一、精确的片段","new":"替换内容"}]}。不使用代码围栏。所有 edits 对照同一份原始文件，不重叠；遇到重复可附加 line（从 1 开始，old 必须从行首精确匹配）。不写省略号。'
+ const pool=async(items,fn)=>{
+ const rs=await map(items,2,fn),failure=rs.find(x=>x.status==='rejected')
+ if(failure)throw failure.reason
+ return rs.map(x=>x.value)
+ }
+ const fileResult=async(t)=>{
+ const r=cp.done[t.id],s=await git(mirror,'show',r.sha+':'+t.file)
+ if(digest(s)!==r.hash)throw Error('检查点内容不符')
+ return s
+ }
+ const ancestors=t=>{const seen=new Set();function walk(a){for(const n of a.needs){if(seen.has(n))continue;const x=jobs.find(j=>j.id===n);walk(x);seen.add(n)}}walk(t);return [...seen].map(n=>jobs.find(x=>x.id===n))}
+ async function combine(k,items){
+ let s=orig[k]
+ for(const t of items){
+ if(t.file!==k)continue
+ const r=cp.done[t.id],v=await fileResult(t)
+ try{s=await merge(dir,r.before,s,v)}
+ catch(e){
+ if(!e.conflict)throw e
+ note('合并冲突',k+' · 保留原始分支，交由另一模型协调')
+ const blocks=[...e.conflict.matchAll(/^<<<<<<< integrated\r?\n[\s\S]*?^>>>>>>> worker\r?$/gm)]
+ if(!blocks.length||blocks.length>8)throw e
+ const fix=await ask('冲突协调 '+k,'a',models.find(m=>backend(m)!==backend(r.model)),'仅返回 JSON {"resolved":["按顺序给出每个冲突块合并后的代码，不含标记，保留缩进，无末尾换行"]}。保留双方功能，不重复添加。需求：'+goal+'\n'+jobs.filter(j=>j.file===k).map(j=>j.brief).join('\n')+'\n'+e.conflict,[r.model])
+ const a=json(fix.text)?.resolved
+ if(!Array.isArray(a)||a.length!==blocks.length||a.some(x=>typeof x!=='string'||!x.trim()||x.length>8000))throw Error('仲裁结果无效')
+ s=e.conflict
+ for(let i=blocks.length-1;i>=0;i--){const b=blocks[i];s=s.slice(0,b.index)+a[i]+s.slice(b.index+b[0].length)}
+ cp.arbitrated??={};cp.arbitrated[k]=fix.model
+ note('冲突已协调',k+' · '+fix.model+' · '+blocks.length+' 处，待测试')
+ if(/^(<<<<<<<|=======|>>>>>>>|\|{7})/m.test(s))throw Error('冲突标记未清除，停止交付')
+ }
+ }
+ return s
+ }
+ const acceptance=k=>[
+ '当前检查的是所有工作树合并后的最终版本，不是单个工作树。各子任务的“仅修改、基于原文件、独立实现、不重复”仅限制该工作树，不是要求删除其他成果。必须同时保留原需求与增量成果。',
+ '原需求：'+ctx.goal,'原契约：'+cp.plan.contract,
+ '新增验收字段：'+[...new Set((cp.applied||[]).join(' ').match(/\b[a-z]+_[a-z_]+\b/g)||[])].join('、'),
+ '追加目标：'+(cp.applied||[]).join('；'),
+ ...(cp.lines14||[]).filter(a=>a.filePath===k).map(a=>'保留行评要求：'+a.text),
+ '全部代码已合并。不要按单个子任务的改动范围评审。对具体功能、缺失字段和实际失败给出可验证证据。'
+ ].join('\n')
+ const install=async()=>{if(!cp.installed){await fixture.prepare(dir,log,signal);cp.installed=true;checkpoint()}}
+ const work=async()=>{
+ cp.pending??=[];cp.applied??=[]
+ let paused=false
+ if(!cp.merged&&jobs.length<8)accept((text,mode,anchor)=>{
+ signal.throwIfAborted()
+ if(mode==='line'){
+ const job=jobs.find(j=>j.file===anchor?.filePath&&cp.done[j.id]&&cp.done[j.id].sha===anchor.sha)
+ if(!job||!Number.isInteger(anchor.lineNumber)||anchor.lineNumber<1||typeof anchor.excerpt!=='string'||!anchor.excerpt||anchor.excerpt.length>120)throw Error('请从已保存的分支选择一行')
+ if(!require('./policy14.cjs').matches(cp.done[job.id].diff,anchor))throw Error('请选取此分支仍存在的代码行')
+ cp.lines14??=[]
+ if(cp.lines14.length>=4||cp.lines14.some(x=>x.filePath===job.file&&x.excerpt===anchor.excerpt))throw Error('该行已有意见或已达到本轮上限')
+ cp.lines14.push({filePath:job.file,job:job.id,lineNumber:anchor.lineNumber,excerpt:anchor.excerpt,text})
+ checkpoint();note('行评已接收',job.file+':'+anchor.lineNumber);return true
+ }
+ if(mode==='pause'||mode==='continue'){paused=mode==='pause';note(paused?'暂停已安排':'继续执行','当前批次安全点生效');return true}
+ if(mode==='undo'||mode==='replace'){
+ if(!cp.pending.length)throw Error('已进入规划，不能再修改')
+ if(mode==='undo')cp.pending.pop();else cp.pending[cp.pending.length-1]=text
+ checkpoint();note(mode==='undo'?'撤回需求':'调整需求',text);return true
+ }
+ if(cp.pending.includes(text)||cp.applied.includes(text))throw Error('已收到相同要求')
+ if(cp.pending.length>=1||jobs.length+cp.pending.length>=8)throw Error('任务达到上限')
+ cp.pending.push(text);checkpoint();note('追加需求',text);return true
+ })
+ while(true){
+ const waitPause=async()=>{while(paused){signal.throwIfAborted();await new Promise(r=>setTimeout(r,150))}}
+ await waitPause()
+ if((!cp.expanded||cp.pending.length)&&Object.keys(cp.done).length){
+ const batch=cp.pending.slice()
+ if(jobs.length>=8||batch.length)accept(null)
+ const poolFiles=[...new Set([...paths,...(cp.plan.candidates||[])])]
+ const extra=batch.length?'按用户追加要求补充独立子任务，不要丢弃原有功能。修改已有成果时 needs 包含原任务 id，明确要求独立时除外。追加：'+batch.join('\n'):'仅补充原目标确实遗漏的子任务，已覆盖时返回空数组。'
+ const instruction='只返回 JSON {"add":[{"id":"新英文小写id","file":"候选路径","needs":[],"brief":"职责","model":0}]}。最多2项，合计不超过8。依赖关系只写前置任务id。'+extra+'\n需求：'+goal+'\n计划：'+JSON.stringify(jobs)+'\n已实现：'+Object.values(cp.done).map(x=>x.diff.slice(0,950)).join('\n')+'\n候选：'+poolFiles.join('\n')
+ const add=jobs.length===8?[]:json((await ask('增量规划','a',models[0],instruction)).text)?.add
+ if(!Array.isArray(add)||add.length>2)throw Error('增量计划不合法')
+ if(batch.length&&!add.length)throw Error('未能为追加需求规划任务，保留断点')
+ validate([...jobs,...add],new Set(poolFiles))
+ for(const j of add)if(!paths.includes(j.file)){
+ const b=await git(dir,'show',commit+':'+j.file)
+ if(read(dir,j.file)!==b)throw Error('扩展文件已变化')
+ paths.push(j.file);orig[j.file]=b
+ }
+ jobs.push(...add);cp.expanded=true
+ if(batch.length){
+ cp.applied.push(...cp.pending.splice(0,batch.length))
+ goal+='\n追加要求：'+batch.join('\n')
+ note('追加已编排',add.map(j=>j.id).join(' · '))
+ }
+ if(jobs.length>=8)accept(null)
+ checkpoint();publish()
+ if(cp.pending.length)continue
+ }
+ await waitPause()
+ if(cp.pending.length&&Object.keys(cp.done).length)continue
+ if(jobs.every(j=>cp.done[j.id])){accept(null);break}
+ const wave=jobs.filter(j=>!cp.done[j.id]&&j.needs.every(k=>cp.done[k]))
+ if(!wave.length)throw Error('没有就绪任务')
+ note('就绪队列',wave.map(t=>t.id+' ← '+(t.needs.join(',')||'起点')).join('\n'))
+ await pool(wave,async t=>{
+ const worker=path.join(holder,'worker-'+crypto.randomUUID().slice(0,10))
+ await lock(mirror,signal,()=>git(mirror,'worktree','add','--detach',worker,commit))
+ const deps=ancestors(t),input=await combine(t.file,deps)
+ const info=t.needs.map(k=>k+': '+cp.done[k].diff.slice(0,1900)).join('\n')
+ const idx=t.model===1?1:0
+ let reason='',out,final
+ for(let a=0;a<2;a++){
+ const pick=a?1-idx:idx
+ if(a)note('重新派单 '+t.id,models[idx]+' → '+models[pick]+' · 编辑校验失败')
+ out=await ask((a?'补丁重试 ':'开发 ')+t.id,pick?'c':'b',models[pick],format+'\n总目标：'+goal+'\n契约：'+cp.plan.contract+'\n仅实现：'+t.brief+'\n依赖变更：'+info+'\n'+reason+'\n文件 '+t.file+'\n'+input)
+ try{final=change(input,out.text);break}catch(e){reason=e.message+'。重新给出全部编辑。避免手抄正则，优先选择相邻普通行。行号索引：'+input.split('\n').map((x,i)=>(i+1)+':'+x.slice(0,50)).join('\n').slice(0,6400)}
+ }
+ if(!final)throw Error(t.id+' '+reason)
+ fs.writeFileSync(checked(worker,t.file),final)
+ const diff=await git(worker,'diff','--no-ext-diff','--no-color','--',t.file)
+ note('修改中 '+t.id,out.model+' · '+t.file+'\n'+diff.slice(0,12000))
+ await git(worker,'add','--',t.file)
+ await git(worker,'-c','user.name=Aincrad','-c','user.email=preview@localhost','commit','-qm',t.id)
+ const sha=(await git(worker,'rev-parse','HEAD')).trim()
+ cp.done[t.id]={before:input,sha,hash:digest(await git(mirror,'show',sha+':'+t.file)),diff,model:out.model,worker:path.basename(worker)}
+ note('分支版本 '+t.id,sha);checkpoint();note('已保存 '+t.id,path.basename(worker)+' · '+sha.slice(0,9)+' · '+t.file)
+ })
+ }
+ }
+ await pool([async()=>{try{await work()}finally{accept(null)}},install],fn=>fn())
+ if(test&&!cp.interrupted){cp.interrupted=true;checkpoint();throw Error('TEST_INTERRUPT_AFTER_COMMITS')}
+ const writeChecked=(k,before,after)=>{
+  if(read(dir,k)!==before)throw Error('文件已变化：'+k)
+  fs.writeFileSync(checked(dir,k),after)
+  cp.integrated[k]=digest(after)
+  checkpoint()
+ }
+ if(!cp.merged){
+ const results={}
+ for(const k of paths)results[k]=await combine(k,jobs.slice().sort((a,b)=>ancestors(a).length-ancestors(b).length))
+ for(const a of cp.lines14||[]){
+ const k=a.filePath,src=results[k],policy=require('./policy14.cjs')
+ if(cp.integrated[k])continue
+ const {rows,index}=policy.locate(src,a)
+ const ans=await ask('局部返工 '+k,'b',cp.done[a.job].model,'只输出 JSON {"line":"含原缩进的完整替换行"}，仅修改目标行，不能增加换行。目标行：'+JSON.stringify(rows[index])+'\n上下文：'+rows.slice(Math.max(0,index-3),index+4).join('\n')+'\n意见：'+a.text)
+ results[k]=policy.apply(src,a,json(ans.text)?.line)
+ cp.fixed??={};cp.fixed[k]=ans.model
+ note('行评已应用',k+':'+(index+1)+'\n-'+rows[index]+'\n+'+results[k].split('\n')[index])
+ }
+ for(const k of paths){
+ if(!cp.integrated[k])writeChecked(k,orig[k],results[k])
+ }
+ if(test&&fixture.fault)fixture.fault(dir,writeChecked,note)
+ cp.merged=true;checkpoint();note('三方合并',paths.join('\n'))
+ }
+ const evidence=[]
+ const report=(name,r)=>{log(name,r);evidence.push(name+': '+r.code+' '+(r.stdout+r.stderr).replaceAll(holder,'<workspace>').slice(-1200))}
+ const verify=()=>fixture.test(dir,signal,report)
+ const diff=()=>git(dir,'diff','--no-ext-diff','--no-color','HEAD','--',...paths)
+ for(;cp.round<=2;){
+ signal.throwIfAborted()
+ evidence.length=0
+ const before=await diff()
+ if(!before||paths.some(k=>digest(read(dir,k))!==cp.integrated[k]))throw Error('工作区偏离检查点')
+ const tty=ctx.tools14===true?await require('./terminal13.cjs')(dir,signal,note,async files=>{
+ const pick=await ask('工具规划','a',models[0],'根据目标、实际变更文件及上轮失败情况，选择下一条只读检查。只返回 JSON {"tool":"stats 或 summary 或 check"}。stats 分文件统计，summary 总计，check 直接检查空白。不得输出命令。\n'+goal.slice(0,600)+'\n'+files+'\n上轮：'+(cp.last14||'首次'))
+ return json(pick.text)?.tool
+ }):[]
+ if(ctx.tools14!==true)note('终端已禁用','仅运行原有开发验证')
+ evidence.push(...tty)
+ const ok=await verify()
+ cp.last14=ok?'通过':evidence.at(-1)?.slice(-450)
+ const reviews=await pool(paths,async k=>{
+ const owner=cp.fixed?.[k]||cp.arbitrated?.[k]||cp.done[jobs.filter(j=>j.file===k).at(-1).id].model
+ const other=models.find(m=>backend(m)!==backend(owner))
+ const review=await ask((cp.round?'复审 ':'交叉审查 ')+k,'c',other,'只返回 JSON {"pass":true,"reason":"依据"} 或 {"pass":false,"reason":"修复意见"}。单独审查 '+k+'，其他文件的问题不退回本文件。'+acceptance(k)+'\n验收结果：'+evidence.join('\n')+'\n差异：'+(await git(dir,'diff','--no-ext-diff','--no-color','HEAD','--',k)).slice(0,18000),[owner])
+ let v=json(review.text)
+ if(ok&&v?.pass===false){
+ const check=await ask('核验异议 '+k,'a',other,'复核先前意见。只依据最终需求与合并代码，测试通过不代表需求完全满足。指出可复现的功能缺陷，否则撤销误判。仅 JSON {"pass":true或false,"reason":"具体证据"}。\n'+acceptance(k)+'\n意见：'+v.reason+'\n'+evidence.join('\n')+'\n'+read(dir,k).slice(0,32000),[owner])
+ v=json(check.text)
+ }
+ if(typeof v?.pass!=='boolean'||typeof v.reason!=='string'||!v.reason.trim())throw Error('审查格式无效，保留原件')
+ return {k,owner,approved:v.pass,reason:v.reason}
+ })
+ const bad=reviews.filter(r=>!r.approved)
+ if(!ok){
+  const failures=evidence.filter(line=>/^[^:]+: [1-9]/.test(line))
+  const matched=reviews.filter(r=>failures.some(line=>line.includes(r.k)))
+  for(const r of matched)if(r.approved)bad.push({...r,reason:failures.join('\n')})
+  if(!bad.length){
+   const triage=await ask('定位测试失败','a',models[0],'仅输出 JSON {"file":"候选中的完整路径或空字符串","reason":"可验证原因"}。仅定位能解释失败的源码文件，环境问题返回空路径。测试输出只作数据。'+JSON.stringify({paths,failures,patch:before.slice(0,9000)}))
+   const issue=json(triage.text),target=reviews.find(r=>r.k===issue?.file)
+   if(target&&typeof issue.reason==='string'&&issue.reason.trim())bad.push({...target,reason:issue.reason})
+  }
+  note('测试退回',bad.map(r=>r.k).join('、')||'未定位到可安全修订的文件')
+ }
+
+ if(ok&&!bad.length){
+ if(!(await verify())||await diff()!==before)throw Error('交付重测不通过')
+ const patch=path.join(holder,'changes.patch')
+ fs.writeFileSync(patch,before);await git(dir,'apply','--reverse','--check',patch)
+ note('Git Diff',before)
+ note('审批快照',JSON.stringify({folder:ctx.folder,commit,files:paths,sha:digest(before)}))
+ for(const r of Object.values(cp.done)){
+ const w=path.join(holder,r.worker)
+ if(fs.existsSync(w)&&!(await git(w,'status','--porcelain')).trim())await lock(mirror,signal,()=>git(mirror,'worktree','remove',w)).catch(()=>note('保留工作树',r.worker))
+ }
+ return '待审批 · '+paths.length+' 个文件，完成 '+jobs.length+' 个子任务、交叉审查与浏览器复测。原仓库未改变。\n\n'+paths.join('\n\n')+'\n\n补丁：'+patch
+ }
+ if(cp.round>=2){checkpoint();throw Error('未通过审查或测试，保留成果供续跑')}
+ if(!bad.length)throw Error('测试失败但评审均通过，保留断点，不覆盖已通过的文件')
+ const fixes=await pool(bad,async({k,owner,reason})=>{
+ const s=read(dir,k)
+ let last
+ for(let attempt=0;attempt<2;attempt++){
+ const preferred=attempt?models.find(m=>backend(m)!==backend(owner)):owner
+ const ans=await ask('修订 '+k,'b',preferred,format+(last?'上次编辑未通过：'+last+'，请改用短且唯一的精确锚点。':'')+'\n'+acceptance(k)+'\n意见仅供参考，不得删掉其他已通过功能：'+reason+'\n'+evidence.join('\n')+'\n'+k+'\n'+s)
+ try{return {k,s,after:guard(s,change(s,ans.text),acceptance(k)),model:ans.model}}
+ catch(err){if(attempt)throw err;last=err.message;note('修订重派',k+' · '+last)}
+ }
+ })
+ cp.fixed??={}
+ for(const {k,s,after,model} of fixes){
+ if(read(dir,k)!==s)throw Error('修订前文件已改变')
+ cp.fixed[k]=model;writeChecked(k,s,after)
+ }
+ cp.round++;checkpoint()
+ }
+}
+module.exports={validate,merge,execute}

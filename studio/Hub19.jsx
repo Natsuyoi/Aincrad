@@ -1,0 +1,61 @@
+import React,{useState} from 'react'
+import {Box,BookOpen,Plus,ChevronLeft,Settings2,Trash2,Check} from 'lucide-react'
+const types={core:'MCP · 本机',skill:'Skill',http:'MCP · HTTP'}
+const starter='---\nname: brief\ndescription: 汇总资料，突出关键数字\n---\n优先回答用户的问题，附上关键数字和来源。'
+export function Hub19({s,names,confirmOp}){
+ const {items,audit}=s.hub19||{items:[],audit:[]}
+ const [mode,M]=useState('installed'),[id,I]=useState(''),[kind,K]=useState('core')
+ const [name,N]=useState(''),[url,V]=useState(''),[text,T]=useState(starter),[error,E]=useState(''),[busy,B]=useState(false)
+ const item=items.find(i=>i.id===id)
+ function go(mode,id=''){M(mode);I(id);E('')}
+ async function send(v){
+  B(true);E('')
+  try{const result=await desk.call('hub19',v)
+   if(v.op==='install')go('edit',result)
+   else go('installed')
+  }catch(e){E(e.message.split('Error: ').pop())}finally{B(false)}
+ }
+ return <section className="hub19">
+ {id?<><button onClick={()=>go('installed')}><ChevronLeft/>已安装</button>
+ {item?<Editor key={id} {...{s,names,item,busy,send,confirmOp}}/>:<small>正在读取扩展…</small>}</>:<>
+ <div className="switch18">{[['installed','已安装'],['store','添加'],['log','审批记录']].map(([key,title])=><button key={key} data-page19={key} className={key===mode?'selected':''} onClick={()=>go(key)}>{title}</button>)}</div>
+ {mode==='installed'&&<>
+ {!items.length?<div className="empty19"><Box size={26}/><strong>连接你的第一个工具</strong><small>从项目分析或一项技能开始。新安装的扩展默认关闭。</small><button className="tint" onClick={()=>go('store')}><Plus/>添加扩展</button></div>:<>
+ <small>在聊天框或自主开发中开启工具选择。每次执行都需要审批。</small>
+ {items.map(i=><button className="item19" key={i.id} data-edit19={i.name} onClick={()=>go('edit',i.id)}>
+ {i.kind==='skill'?<BookOpen/>:<Box/>}<span className="grow"><strong>{i.name}</strong><small>{types[i.kind]} · {i.tools?i.tools.length+' 个工具':i.description}</small></span><small className={i.enabled?'on19':''}>{i.enabled?'已启用':'已关闭'}</small><Settings2/></button>)}</>}
+ </>}
+ {mode==='store'&&<>
+ <select data-kind19="" aria-label="扩展类型" value={kind} onChange={e=>{K(e.target.value);E('')}}><option value="core">Aincrad 内置工具</option><option value="skill">导入 SKILL.md</option><option value="http">连接本机 MCP 服务</option></select>
+ {kind==='core'?<>
+ {[['Aincrad Project','模块依赖、测试清单与 CLI 契约','core'],['regression','缺陷定位和回归验证'],['refactor','保持接口兼容的模块重构'],['cli','命令行参数与边界检查']].map(([n,d,k])=><div className="item19" key={n}><span className="grow"><strong>{n}</strong><small>{d}</small></span>
+ <button disabled={busy||items.some(i=>i.name===n)} onClick={()=>send({op:'install',kind:k||'builtin',name:n})}>{items.some(i=>i.name===n)?<Check/>:<Plus/>}</button></div>)}
+ </>:<>
+ {kind==='skill'?<>
+ <input type="file" aria-label="读取技能文件" accept=".md" onChange={async e=>{const f=e.target.files[0];if(f){if(f.size>16000)return E('文件过大');T(await f.text())}}}/>
+ <textarea data-skill19="" value={text} onChange={e=>T(e.target.value)} maxLength={5000}/>
+ <small>只加载文本说明，不执行脚本。请勿包含凭据。</small></>:<>
+ <input data-name19="" placeholder="服务名称（英文）" value={name} onChange={e=>N(e.target.value)}/>
+ <input data-url19="" placeholder="http://127.0.0.1:端口/mcp" value={url} onChange={e=>V(e.target.value)}/>
+ <small>仅连接可信本机服务。安装会读取工具清单，不发送项目数据。支持 MCP 2025-06-18 和简单参数。</small></>}
+ <button className="tint" disabled={busy} data-install19="" onClick={()=>send({op:'install',kind,text,name,url})}><Plus/>{busy?'正在检查…':'安装并配置'}</button></>}
+ </>}
+ {mode==='log'&&<>{!audit.length&&<small>暂无调用记录</small>}{audit.map(a=><div className="item19" key={a.id}><span className="grow"><strong>{a.plugin}</strong><small>{names[a.member]} · {new Date(a.at).toLocaleString()}</small></span><small>{a.status}</small></div>)}</>}
+ </>}
+ {error&&<small role="alert">{error}</small>}
+ </section>
+}
+function Editor({s,names,item,busy,send,confirmOp}){
+ const [v,set]=useState(item)
+ const update=patch=>set({...v,...patch})
+ return <>
+ <strong>{v.name}</strong><small>{v.url||v.description||types[v.kind]}</small>
+ {v.tools?.map(t=><details key={t.name}><summary>{t.name}</summary><small>{t.description}</small></details>)}
+ <label className="row"><span className="grow">启用扩展</span><input data-enable19="" type="checkbox" checked={v.enabled} onChange={e=>update({enabled:e.target.checked})}/></label>
+ <small>允许选择的成员</small><div className="members19">{Object.entries(names).map(([id,n])=><button key={id} data-person19={id} className={v.members.includes(id)?'tint':''} onClick={()=>update({members:v.members.includes(id)?v.members.filter(x=>x!==id):[...v.members,id]})}>{n}</button>)}</div>
+ <label>使用范围</label><select data-project19="" value={v.project} onChange={e=>update({project:e.target.value})}><option value="">{v.kind==='core'?'请选择项目':'所有会话'}</option>{s.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+ <label>结果上限</label><select value={v.limit} onChange={e=>update({limit:Number(e.target.value)})}>{[600,1200,2400].map(x=><option key={x} value={x}>{x} 字符</option>)}</select>
+ <small>调用前逐次审批。MCP 返回内容需再次确认才会交给模型。启用后工具名称和描述可用于模型选择。</small>
+ <div className="row"><button title="卸载" data-remove19="" onClick={()=>confirmOp('卸载 '+v.name+' 并撤销权限？',()=>send({...v,op:'remove'}))}><Trash2/></button><div className="grow"/><button disabled={busy||v.enabled&&!v.members.length} className="tint" data-save19="" onClick={()=>send({...v,op:'save'})}>保存配置</button></div>
+ </>
+}

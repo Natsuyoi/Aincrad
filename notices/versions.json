@@ -1,0 +1,37 @@
+{
+ "lucide-react": [
+  "0.545.0",
+  "ISC",
+  "3c57143f22dac950efebf84002e360bba5458c7b90fe583b0667aaaef1a7256e"
+ ],
+ "marked": [
+  "15.0.12",
+  "MIT",
+  "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c"
+ ],
+ "react": [
+  "19.2.5",
+  "MIT",
+  "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+ ],
+ "react-dom": [
+  "19.2.5",
+  "MIT",
+  "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+ ],
+ "scheduler": [
+  "0.27.0",
+  "MIT",
+  "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+ ],
+ "esbuild": [
+  "0.25.12",
+  "MIT",
+  "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681"
+ ],
+ "electron": [
+  "43.3.0",
+  "MIT",
+  "5154e165bd6c2cc0cfbcd8916498c7abab0497923bafcd5cb07673fe8480087d"
+ ]
+}

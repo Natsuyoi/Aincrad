@@ -1,0 +1,20 @@
+{
+  "name": "aincrad-community",
+  "version": "2.0.0",
+  "main": "out/main.cjs",
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "electron .",
+    "check:changed": "node ../scripts/check-source.cjs && node build.cjs && node ../scripts/check-bundle.cjs"
+  },
+  "dependencies": {
+    "react": "19.2.5",
+    "react-dom": "19.2.5",
+    "lucide-react": "0.545.0",
+    "marked": "15.0.12"
+  },
+  "devDependencies": {
+    "electron": "43.3.0",
+    "esbuild": "^0.25.0"
+  }
+}

@@ -1,0 +1,2 @@
+const {contextBridge,ipcRenderer}=require('electron')
+contextBridge.exposeInMainWorld('desk',{onPet:fn=>{const handler=(_,value)=>fn(value);ipcRenderer.on('pet24',handler);return ()=>ipcRenderer.removeListener('pet24',handler)},call:(op,arg)=>ipcRenderer.invoke('studio',op,arg),on:fn=>{const handler=()=>fn();ipcRenderer.on('refresh',handler);return ()=>ipcRenderer.removeListener('refresh',handler)}})

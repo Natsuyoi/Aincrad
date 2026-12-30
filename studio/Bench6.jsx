@@ -1,0 +1,100 @@
+import {Seam,scope} from './Seam16'
+import {Globe,FlaskConical,GitCompare,PanelBottom,TerminalSquare} from 'lucide-react'
+import {Terminal as Xterm} from '../src/packages/xterm/src/browser/public/Terminal'
+import {FitAddon} from '../src/packages/xterm/addons/addon-fit/src/FitAddon'
+import '../src/packages/xterm/css/xterm.css'
+import React,{useState,useEffect,useRef} from 'react'
+const call=(action,v)=>window.desk.call('bench.'+action,v)
+export function Bench({assistant,models=[],target,close,compose,minimize,switcher}){
+ const [w,W]=useState(null),[doc,D]=useState(null),[text,T]=useState(''),[filter,F]=useState(''),[out,O]=useState(''),[busy,B]=useState(false),[pair,P]=useState(['','']),[err,E]=useState('')
+ const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
+ useEffect(()=>{call('open',target).then(W).catch(e=>E(e.message))},[])
+ useEffect(()=>{if(w)return ()=>{call('dispose',{id:w.id}).catch(()=>{})}},[w])
+ async function add(tool='PowerShell'){
+ const i=[0,1,2,3].find(k=>!slots.includes(k))
+ if(i===undefined)return
+ await call('start',{id:w.id,slot:i,tool})
+ Slots(a=>[...a,i]);Slot(i)
+ }
+ async function stop(){
+ await call('stop',{id:w.id,slot})
+ Slots(slots.filter(i=>i!==slot));Slot(-1)
+ }
+ async function preview(){
+ if(url){Show(!show);return}
+ E('');Loading(true)
+ try{Url(await call('preview',{id:w.id}));Show(true)}catch(e){E(e.message)}finally{Loading(false)}
+ }
+ const [sizes,Sizes]=useState(()=>JSON.parse(localStorage[scope+'split11']||'[21,48,28]'))
+ function resize(i,f){const next=[...sizes];next[i]=Math.max([14,22,14][i],Math.min([38,78,65][i],Math.round(f*100)));Sizes(next);localStorage[scope+'split11']=JSON.stringify(next)}
+ const [filesOpen,showFiles]=useState(false)
+ const dirty=doc&&doc.text!==text
+ useEffect(()=>{
+  if(!dirty)return
+  const guard=e=>{e.preventDefault();e.returnValue=false}
+  window.addEventListener('beforeunload',guard)
+  return ()=>window.removeEventListener('beforeunload',guard)
+ },[dirty])
+ function safe(){return !dirty||window.confirm('放弃未保存的修改？')}
+ async function job(fn){if(busy)return;E('');B(true);try{await fn()}catch(e){E(e.message)}finally{B(false)}}
+ function read(file){if(safe())job(async()=>{const d=await call('read',{id:w.id,file});D({...d,file});T(d.text);showFiles(false)})}
+ function save(){if(dirty)job(async()=>{const hash=await call('save',{id:w.id,file:doc.file,hash:doc.hash,text});D({...doc,text,hash});if(url&&doc.file.startsWith('frontend/'))Stamp(x=>x+1)})}
+ function action(a){job(async()=>{Slot(-1)
+ O('执行中…');O(await call(a,{id:w.id}))})}
+ const group={}
+ for(const f of w?.files||[])if(f.toLowerCase().includes(filter.toLowerCase()))(group[f.slice(0,f.lastIndexOf('/')+1)||'/']??=[]).push(f)
+ return <div className="wb6" role="dialog" aria-label="开发工作区">
+ <header><button className="files16" onClick={()=>showFiles(!filesOpen)} aria-expanded={filesOpen}>文件</button>{switcher}<small title={w?.dir}>{w?.head}</small><div className="grow"/>
+  {w&&<><button className={show?'tint':''} data-live10="" disabled={loading} onClick={preview}><Globe/>{loading?'正在启动…':show?'隐藏预览':url?'查看预览':'实时预览'}</button><button disabled={busy||!!url||loading} onClick={()=>action('install')}>安装依赖</button><button disabled={busy||!!url} onClick={()=>action('test')}><FlaskConical/>测试</button><button onClick={()=>action('diff')}><GitCompare/>差异</button></>}
+ <button data-min11="" onClick={minimize}><PanelBottom/>收起</button><button onClick={()=>{if(safe())close()}}>关闭</button></header>
+ {err&&<div role="alert">{err}</div>}
+ {w&&<div className={filesOpen?"grid6 filesOpen16":"grid6"} style={{gridTemplateColumns:sizes[0]+'% 6px minmax(0,1fr)'}}><section><input placeholder="筛选文件" value={filter} onChange={e=>F(e.target.value)}/>
+ {Object.entries(group).map(([dir,files])=><details open key={dir}><summary>{dir}</summary>{files.map(f=><button disabled={busy} key={f} title={f} className={doc?.file===f?'tint':''} onClick={()=>read(f)}>{f.split('/').at(-1)}</button>)}</details>)}</section>
+ <Seam kind="grip11" axis="x" ratio={sizes[0]/100} reset={0.21} reverse={false} set={v=>resize(0,v)}/><div className={slot===-2&&!doc&&!show?"body6 focus13":"body6"} style={{'--term':(slot===-2&&!doc&&!show?70:sizes[2])+'%'}}><header><small className="clip grow">{doc?.file||'选择文件'}{dirty?' •':''}</small>
+ {doc&&/\.(py|tsx?|jsx?|vue)$/.test(doc.file)&&<button onClick={()=>{const v=[...pair];v[doc.file.endsWith('.py')?0:1]=doc.file;P(v)}}>选作{doc.file.endsWith('.py')?'后端':'前端'}</button>}
+ {pair.every(Boolean)&&<button title={pair.join(' + ')} onClick={()=>{if(safe())compose(pair)}}>交给 Nova · 基于 HEAD</button>}
+ <button data-save11="" disabled={!dirty||busy} onClick={save}>保存</button></header>
+  <div className="pair11" style={{gridTemplateColumns:show?sizes[1]+'% 6px minmax(0,1fr)':'1fr'}}>{show&&<Seam kind="grip11" axis="x" ratio={sizes[1]/100} reset={0.48} reverse={false} set={v=>resize(1,v)}/>}{url&&<div className="live10"  hidden={!show}><header><small className="grow">{url}</small><button onClick={()=>Stamp(x=>x+1)}>刷新</button><button onClick={()=>call('previewStop',{id:w.id}).then(()=>{Url('');Show(false)}).catch(e=>E(e.message))}>停止服务</button></header><iframe key={stamp} title="实时预览" sandbox="allow-scripts allow-forms allow-same-origin" referrerPolicy="no-referrer" src={url}/></div>}
+ <div className="edit6" ><pre ref={ref}>{text.split('\n').map((_,i)=>i+1).join('\n')}</pre><textarea disabled={!doc} aria-label="源码编辑器" wrap="off" spellCheck={false} value={text} onScroll={e=>ref.current.scrollTop=e.target.scrollTop} onChange={e=>T(e.target.value)} onKeyDown={e=>{e.stopPropagation();if(e.ctrlKey&&e.key==='s'){e.preventDefault();save()}}}/></div>
+ </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10">{assistant&&<button data-agent12="" className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Nova</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
+ {slots.map(i=><button key={i} data-slot={i} className={slot===i?'tint':''} onClick={()=>Slot(i)}>终端 {i+1}</button>)}
+ <button data-add10="" disabled={busy||slots.length===4} title="新建 PowerShell" onClick={()=>job(add)}><TerminalSquare/>终端</button><select aria-label="启动 CLI" data-cli111="" disabled={busy||slots.length===4} value="" onChange={e=>{const k=e.target.value;if(k)job(()=>add(k))}}><option value="">CLI</option><option>Codex</option><option value="DeepSeek Harness">DSH · 官方</option><option>DSH · Ollama</option>{models.filter(m=>m.startsWith('API · ')).map(m=><option key={m}>{'DSH → '+m}</option>)}</select><div className="grow"/>
+ {slot>=0&&<button disabled={busy} onClick={()=>job(stop)}>结束终端</button>}</header>
+ {assistant&&<div className="dock12" hidden={slot!==-2}>{React.cloneElement(assistant,{local:a=>{
+ if(busy||loading||url&&a!=='diff')throw Error('请先结束当前操作或预览')
+ if(dirty)throw Error('请先保存编辑器中的改动')
+ action(a)
+ }})}</div>}
+ {slot===-1&&<pre className="term6">{out||w.dir}</pre>}
+ {slots.map(i=><Terminal key={i} id={w.id} slot={i} active={slot===i} error={E}/>)}
+ </div></div>}</div>
+}
+function Terminal({id,slot,active,error}){
+ const [trust,Trust]=useState(false)
+ const host=useRef(),term=useRef()
+ useEffect(()=>{
+ const x=new Xterm({fontFamily:'Consolas, monospace',fontSize:13,scrollback:4000,cursorBlink:true,theme:{background:'#171923',foreground:'#dde3f0'},allowProposedApi:false})
+ const fit=new FitAddon()
+ term.current=x;x.loadAddon(fit);x.open(host.current)
+ let alive=true,timer
+ const send=(name,v)=>call(name,{id,slot,...v}).catch(e=>{if(alive)error(e.message)})
+ x.onData(data=>{for(let i=0;i<data.length;i+=32768)send('input',{data:data.slice(i,i+32768)})})
+ x.onResize(size=>send('resize',size))
+ const resize=()=>{if(host.current?.clientWidth>50&&host.current.clientHeight>30)fit.fit()}
+ const ro=new ResizeObserver(resize);ro.observe(host.current);resize()
+ async function poll(){
+ const data=await send('drain')
+ if(!alive||data===undefined)return
+ if(data)x.write(data,()=>{if(!alive)return
+ const b=x.buffer.active
+ const screen=Array.from({length:x.rows},(_,i)=>b.getLine(b.baseY+i)?.translateToString(true)||'').join(' ')
+ Trust(/Review hooks|Continue without trusting|Trust and continue|信任并继续/i.test(screen))
+ timer=setTimeout(poll,8)})
+ else timer=setTimeout(poll,65)
+ }
+ poll()
+ return ()=>{alive=false;clearTimeout(timer);ro.disconnect();x.dispose()}
+ },[id,slot])
+ useEffect(()=>{if(active)term.current?.focus()},[active])
+ return <>{active&&trust&&<button data-trust112="" style={{position:'absolute',right:12,zIndex:3}} onClick={()=>term.current?.focus()}>核对仓库后在终端选择 · Esc 返回</button>}<div data-work={id} data-pty={slot} ref={host} className="pty11" hidden={!active} onKeyDown={e=>e.stopPropagation()}/></>
+}
