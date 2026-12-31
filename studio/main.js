@@ -330,6 +330,8 @@ async function handle(op,v,internal=false,owner=win){
  if(op==='barge'||op==='heardReply'||op==='decodePCM'){
   if(dialogue?.owner!==owner)throw Error('未开启对话')
   if(op==='barge'){
+   // Preserve only the last question, not the unheard answer.
+   if(v==='spoken'&&dialogue.pending)dialogue.interrupted=dialogue.pending[0].content
    dialogue.pending=null;dialogue.tail=null
    if(turn24?.owner===owner)turn24.abort.abort()
    localPet.stop(owner);return true
@@ -376,7 +378,7 @@ async function handle(op,v,internal=false,owner=win){
  if(op==='petHealth')return team17.health()
  if(op==='petChat'||op==='localChat'){
   const local=op==='localChat',voice=local&&v?.voice===true
-  const duplex=!!v?.duplex,active=local&&v?.loop?dialogue:null
+  const interrupted=v?.interrupted===true,duplex=!!v?.duplex,active=local&&v?.loop?dialogue:null
   if((dialogue||v?.loop)&&(!active||active.owner!==owner||active.rounds>=8))throw Error('请先结束对话')
   if(local)v=v?.text
   if(petBusy||typeof v!=='string'||!v.trim()||v.length>3000)throw Error('桌宠忙或消息无效')
@@ -390,7 +392,12 @@ async function handle(op,v,internal=false,owner=win){
     if(test)console.log('probe synthesizing')
     early=speech(phrase)
    }:null
-   const response=await team17.pet(v,AbortSignal.any([abort.signal,AbortSignal.timeout(165000)]),local,active?.history,role.a,begin)
+   let prompt=v
+   if(duplex&&active?.interrupted){
+    prompt='上一句被打断的问题：'+active.interrupted+'\n当前补充（优先）：'+v
+    active.interrupted=null
+   }
+   const response=await team17.pet(prompt,AbortSignal.any([abort.signal,AbortSignal.timeout(165000)]),local,active?.history,role.a,begin,interrupted)
    if(voice){
     if(test&&duplex&&!early)console.log('probe synthesizing')
     let audio=await (early||speech(response.text))
@@ -705,11 +712,12 @@ app.whenReady().then(async()=>{
   console.log('PASS packaged workbench and companion')
   app.exit(0)
  }
-}).catch(e=>{console.error(e);app.exit(1)})
-app.on('will-quit',()=>{tray24?.destroy();localPet.stop();remote23.stop()})
+}).catch(e=>{console.error(e);if(!closingTerminals.size&&!windows.size)app.exit(1);else{failedExit=true;app.quit()}})
+app.once('before-quit',()=>{tray24?.destroy();localPet.stop();remote23.stop()})
 app.on('window-all-closed',()=>app.quit())
-let finishing=false
+let finishing=false,failedExit=false
 app.on('will-quit',e=>{
+ if(test)console.log('PTY quit pending',closingTerminals.size)
  if(closingTerminals.size){
   e.preventDefault()
   if(!finishing){
@@ -720,6 +728,7 @@ app.on('will-quit',e=>{
  }
  for(const ctrl of running.values())ctrl.abort()
  db?.close()
+ if(failedExit)app.exit(1)
 })
 }
 

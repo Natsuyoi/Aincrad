@@ -8,9 +8,11 @@ const call=(action,v)=>window.desk.call('bench.'+action,v)
 export function Bench({assistant,models=[],target,close,compose,minimize,switcher}){
  const [w,W]=useState(null),[doc,D]=useState(null),[text,T]=useState(''),[filter,F]=useState(''),[out,O]=useState(''),[busy,B]=useState(false),[pair,P]=useState(['','']),[err,E]=useState('')
  const [status,setStatus]=useState(null),[query,Query]=useState(''),[exits,Exits]=useState({})
- function refreshGit(filter=query,page=0){job(async()=>{const next=await call('status',{id:w.id,filter,page});Query(filter);setStatus(next)})}
+ function refreshGit(filter=query,page=0,group=status?.group||'all'){job(async()=>{const next=await call('status',{id:w.id,filter,page,group});Query(filter);setStatus(next)})}
+ const [split,Split]=useState(false)
  const tools=useRef({}),restarts=useRef({})
  const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
+ const side=split&&slot>=0?slots.find(i=>i!==slot):undefined
  useEffect(()=>{call('open',target).then(W).catch(e=>E(e.message))},[])
  useEffect(()=>{if(w)return ()=>{call('dispose',{id:w.id}).catch(()=>{})}},[w])
  async function add(tool='PowerShell'){
@@ -54,6 +56,8 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  <header><button className="files16" onClick={()=>showFiles(!filesOpen)} aria-expanded={filesOpen}>文件</button>{switcher}<button aria-expanded={!!status} data-git21="" title={w?.dir} disabled={busy||!w} onClick={()=>status?setStatus(null):refreshGit('')}>Git · {w?.head||'…'}</button>
  {status&&<section data-git-panel="" aria-label="Git 本地变更" className="gitPanel21">
  <div className="row"><strong>本地变更 · {status.count}</strong><div className="grow"/><button disabled={busy} onClick={()=>refreshGit(query,status.filter===query?status.page:0)}>刷新</button><button title={w.dir} data-copy7="" onClick={()=>navigator.clipboard.writeText(w.dir).catch(()=>E('无法复制当前工作树路径'))}>复制路径</button><button onClick={()=>setStatus(null)}>关闭</button></div>
+ {!!status.count&&<div className="row" data-groups8="">{[['all','全部'],['staged','已暂存'],['working','工作区'],['conflict','冲突']].map(([k,label])=><button key={k} disabled={busy} data-group8={k} aria-pressed={status.group===k} className={status.group===k?'tint':''} onClick={()=>refreshGit(query,0,k)}>{label} {status.counts[k]}</button>)}</div>}
+ {!!status.count&&!status.matched&&<small>当前筛选没有变更</small>}
  {status.matched>60&&<div className="row" data-pages6=""><button disabled={busy||!status.page} onClick={()=>refreshGit(status.filter,status.page-1)}>上一页</button><small>{status.page*60+1}–{status.page*60+status.items.length} / {status.matched}</small><button disabled={busy||(status.page+1)*60>=status.matched} onClick={()=>refreshGit(status.filter,status.page+1)}>下一页</button></div>}
  <small title={w.dir} data-tree7="">{target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'} · {status.label} · {status.head}{status.tracking&&(" ↑"+status.tracking.ahead+" ↓"+status.tracking.behind)}</small>
  {!!status.count&&<form className="row gitFind5" onSubmit={e=>{e.preventDefault();refreshGit()}}><input className="grow" aria-label="筛选变更路径" placeholder="按路径筛选全部变更" value={query} maxLength={128} onChange={e=>Query(e.target.value)}/><button disabled={busy}>筛选</button>{(query||status.filter)&&<button type="button" disabled={busy} onClick={()=>refreshGit('')}>清除</button>}</form>}
@@ -75,6 +79,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10">{assistant&&<button data-agent12="" className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Asuna</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
  {slots.map(i=><button key={i} title={w.dir} data-slot={i} className={slot===i?'tint':''} onClick={()=>Slot(i)} onAuxClick={event=>{if(event.button===1&&exits[i]!=null&&!busy)job(()=>stop(i))}}>{tools.current[i]==='PowerShell'?'终端':tools.current[i]} {i+1}{exits[i]!=null&&(" · 退出 "+exits[i])}</button>)}
  <button data-add10="" disabled={busy||slots.length===4} title="新建 PowerShell" onClick={()=>job(add)}><TerminalSquare/>终端</button><select aria-label="启动 CLI" data-cli111="" disabled={busy||slots.length===4} value="" onChange={e=>{const k=e.target.value;if(k)job(()=>add(k))}}><option value="">CLI</option><option>Codex</option><option value="DeepSeek Harness">DSH · 官方</option><option>DSH · Ollama</option>{models.filter(m=>m.startsWith('API · ')).map(m=><option key={m}>{'DSH → '+m}</option>)}</select><div className="grow"/>
+ {slot>=0&&slots.length>1&&<button data-split8="" aria-pressed={split} onClick={()=>Split(!split)} title="并排显示当前工作树的两个终端">{split?'单栏':'并排'}</button>}
  {slot>=0&&exits[slot]!=null&&<button disabled={busy} data-restart7="" title={w.dir} onClick={()=>job(async()=>{
  const tool=tools.current[slot]
  await call('stop',{id:w.id,slot})
@@ -89,10 +94,12 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  action(a)
  }})}</div>}
  {slot===-1&&<pre className="term6">{out||w.dir}</pre>}
- {slots.map(i=><Terminal key={i+':'+(restarts.current[i]||0)} id={w.id} slot={i} report={code=>Exits(prev=>({...prev,[i]:code}))} active={slot===i} error={E}/>)}
+ <div className="panes8" data-panes8="" hidden={slot<0}>
+ {slots.map(i=><Terminal key={i+':'+(restarts.current[i]||0)} id={w.id} slot={i} report={code=>Exits(prev=>({...prev,[i]:code}))} active={slot===i} visible={slot===i||side===i} error={E}/>)}
+ </div>
  </div></div>}</div>
 }
-function Terminal({id,slot,active,error,report}){
+function Terminal({id,slot,active,visible,error,report}){
  const [trust,Trust]=useState(false)
  const host=useRef(),term=useRef()
  useEffect(()=>{
@@ -122,5 +129,5 @@ function Terminal({id,slot,active,error,report}){
  return ()=>{alive=false;clearTimeout(timer);ro.disconnect();x.dispose()}
  },[id,slot])
  useEffect(()=>{if(active)term.current?.focus()},[active])
- return <>{active&&trust&&<button data-trust112="" style={{position:'absolute',right:12,zIndex:3}} onClick={()=>term.current?.focus()}>核对仓库后在终端选择 · Esc 返回</button>}<div data-work={id} data-pty={slot} ref={host} className="pty11" hidden={!active} onKeyDown={e=>e.stopPropagation()}/></>
+ return <>{active&&trust&&<button data-trust112="" style={{position:'absolute',right:12,zIndex:3}} onClick={()=>term.current?.focus()}>核对仓库后在终端选择 · Esc 返回</button>}<div data-work={id} data-pty={slot} ref={host} className="pty11" hidden={!visible} aria-label={'终端 '+(slot+1)} onKeyDown={e=>e.stopPropagation()}/></>
 }

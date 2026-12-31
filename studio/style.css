@@ -547,3 +547,8 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .gitFile21 code{flex-shrink:0;color:var(--ink);background:var(--tint);padding:2px 5px;border-radius:4px}
 
 .gitFile21 span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gitFile21 button{flex:none;padding:3px 6px;font-size:12px}
+
+.panes8:not([hidden]){display:flex;min-width:0;flex:none;height:var(--term);background:#171923;gap:1px}
+.grid6 .panes8 .pty11{height:100%;flex:1;min-width:0;border-left:1px solid #414453}
+.grid6 .panes8 .pty11:focus-within{border-left-color:#a497f6}
+[data-groups8]{flex-wrap:wrap;gap:3px}
