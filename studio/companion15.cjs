@@ -1,13 +1,14 @@
 // Local, transient cues only. Never infer mood from background sensors.
 function tone(style,text,interrupted=false,previous=""){
  if(style!=='随语境')return ['温柔','明快','专注'].includes(style)?style:null
- if(/别急着出主意|让我说完|只想有人听|不用帮我分析|先听我说|别给建议|听我说完|只想倾诉|只想吐槽|别急着解决/.test(text))return '倾听'
+ if(/不要给我建议|别给我建议|不用给我建议|别急着出主意|让我说完|只想有人听|不用帮我分析|先听我说|别给建议|听我说完|只想倾诉|只想吐槽|别急着解决/.test(text))return '倾听'
  if(/温柔点|说慢点|慢慢说|想听你安慰/.test(text))return '温柔'
+ if(/给我建议|现在可以分析|说说你的建议/.test(text))return '专注'
  if(/轻快点|活泼点/.test(text))return '明快'
  if(interrupted||/简短|只说|直接|别说太多|说重点/.test(text))return '专注'
  if(/我们说点别的|不用安慰了|我缓过来了|已经没事了|不累了|不紧张了|不难受了|好多了|换个话题/.test(text))return null
  const comfort=/有点累|好累|烦躁|心烦|难受|失落|沮丧|紧张|担心|焦虑|陪陪我|慢点|放慢|想静静|好难过|压力好大/
- if(/^(嗯|嗯嗯|然后呢|继续|再说一点|是的|对啊|还有呢|是啊)[。？?！!]*$/.test(text.trim())&&previous){
+ if(/^(嗯|嗯嗯|我在听|你接着说|再陪我一会儿|然后呢|继续|再说一点|是的|对啊|还有呢|是啊)[。？?！!]*$/.test(text.trim())&&previous){
   const prior=tone(style,previous,false,'')
   if(['倾听','温柔','明快'].includes(prior))return prior
  }
@@ -31,7 +32,7 @@ function followUp17(text,history){
  const prompts=history.filter(x=>x.role==='user').map(x=>x.content).slice(-3).reverse()
  for(const prompt of prompts){
   if(!mayRecall(prompt)||/换个话题|先不聊|我们说点别的|不用安慰了|忘掉刚才/.test(prompt))break
-  if(!/^(嗯|嗯嗯|是的|对啊|是啊|然后呢|继续|还有呢|那呢|为什么|怎么做|再说一点)[？?。！!]*$/.test(prompt.trim()))return prompt
+  if(!/^(嗯|嗯嗯|我在听|你接着说|再陪我一会儿|是的|对啊|是啊|然后呢|继续|还有呢|那呢|为什么|怎么做|再说一点)[？?。！!]*$/.test(prompt.trim()))return prompt
  }
  return ''
 }
@@ -40,6 +41,7 @@ function recall(text,previous){
   ?text+'\n'+previous.slice(-120):text
 }
 function greeting(running,done,hour,index,mode='均衡',missed=false){
+ if(missed&&mode==='倾听')return ['我在这儿，想说的时候再说。','我想说一会儿，先听我说。']
  if(missed&&mode==='均衡'&&!done&&running)return ['任务还在跑，不用现在回复。','帮我看一下当前进度，不要启动新任务。']
  if(missed&&mode==='均衡'&&!done)return ['我在，等你有空再聊。','陪我聊一会儿，先不聊任务。']
  if(mode==='倾听')return index%2?['想聊聊刚才发生的事吗？我先听你说。','先听我说，暂时不用给建议。']:['如果想说点什么，我在。','我只想倾诉，先陪我聊一会儿。']

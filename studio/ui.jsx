@@ -11,7 +11,7 @@ import {Team17} from './Team17'
 import {Seam,scope} from './Seam16'
 import {AppWindow,PanelsTopLeft,GitPullRequest} from 'lucide-react'
 import {Palette} from './Palette16'
-import {Bench} from './Bench6'
+import {Bench,laneActivity} from './Bench6'
 import {Queue,Code,hint,Services} from './chat'
 import React,{useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -100,7 +100,7 @@ function Agent12({s,project,jump,local}){
  const lock=useRef(false)
  const [goal,G]=useState(''),[thread,K]=useState(()=>localStorage[key12]||''),[busy,B]=useState(false),[error,E]=useState('')
  const services=['Codex','DeepSeek Harness',...s.models.filter(x=>x.startsWith('API · '))].filter(x=>s.models.includes(x))
- const row=s.tasks.find(j=>j.thread===thread)
+ const row=s.tasks.filter(j=>j.thread===thread).at(-1)
  const quick=/^(?:请|帮我|请帮我)?(?:查看|显示|检查)?(?:代码改动|代码差异|git\s*diff|修改内容)[。！!]?$/i.test(goal.trim())?'diff':/^(?:请|帮我)?(?:运行测试|跑测试|执行测试|运行项目测试)[。！!]?$/i.test(goal.trim())?'test':/^(?:请|帮我)?安装(?:项目)?依赖[。！!]?$/i.test(goal.trim())?'install':null
  const events=row?JSON.parse(row.trace):[]
  const running=events.filter(x=>x.status==='生成中'&&!x.end)
@@ -486,7 +486,7 @@ function App(){
  {bench?<button data-pair16="" className={paired?'tint':''} title="聊天与开发并排" onClick={pair16}><Columns2/></button>:<button className={view.length>1?'tint':''} title="分屏" onClick={divide}><Columns2/><span className="layoutLabel">分屏</span></button>}</header>
  <div inert={!!bench&&!paired} style={bench&&!paired?{display:'none'}:undefined} className={'panes '+(view.length>1?'split ':'')+(vertical?'vertical':'')}>{view.map((k,i)=><React.Fragment key={k}>{i===1&&<Seam kind="chats" axis={vertical?'y':'x'} ratio={chatSize} set={setChat}/>}<Pane key={k} {...{s,notice,P,U,S,openFork}} tab={find(k)} split={view.length>1} focused={focus===k} focus={()=>{if(focus!==k)show(k)}} close={()=>H(p=>({...p,focus:p.view.find(x=>x!==k),view:p.view.filter(x=>x!==k)}))}/></React.Fragment>)}</div>
  {paired&&<Seam kind="pair" ratio={pairSize} set={setPair} reset={.36}/>}
- {spaces.map(b=><div key={b.key} hidden={bench!==b.key}><Bench assistant={b.project&&!b.task&&!b.lane?<Agent12 s={s} project={b.project} jump={j=>{focusBench(null);jump(j)}}/>:null} models={s.models} target={b} minimize={()=>focusBench(null)} switcher={<select data-space11="" aria-label="切换工作区" value={b.key} onChange={e=>focusBench(e.target.value)}>{spaces.map((x,i)=><option key={x.key} value={x.key}>{workspaceName(x)}</option>)}</select>} close={()=>closeBench(b.key)} compose={pair=>{
+ {spaces.map(b=><div key={b.key} hidden={bench!==b.key}><Bench activity20={laneActivity(s,b)} assistant={b.project&&!b.task&&!b.lane?<Agent12 s={s} project={b.project} jump={j=>{focusBench(null);jump(j)}}/>:null} models={s.models} target={b} minimize={()=>focusBench(null)} switcher={<select data-space11="" aria-label="切换工作区" value={b.key} onChange={e=>focusBench(e.target.value)}>{spaces.map((x,i)=><option key={x.key} value={x.key}>{[workspaceName(x),laneActivity(s,x)].filter(Boolean).join(' · ')}</option>)}</select>} close={()=>closeBench(b.key)} compose={pair=>{
  if(!b.project)return notice('请从项目页进入')
  const key=id();localStorage[scope+'draft:'+key]='/stack '+pair.join(' ')+' | ';localStorage[scope+'team:'+key]='true'
  setBench(null);P('');open({thread:key,member:'a',project:b.project})

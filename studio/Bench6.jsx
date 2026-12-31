@@ -5,7 +5,30 @@ import {FitAddon} from '../src/packages/xterm/addons/addon-fit/src/FitAddon'
 import '../src/packages/xterm/css/xterm.css'
 import React,{useState,useEffect,useRef} from 'react'
 const call=(action,v)=>window.desk.call('bench.'+action,v)
-export function Bench({assistant,models=[],target,close,compose,minimize,switcher}){
+// Orca worktree-status-rollup: surface actionable states before background activity.
+export function laneActivity(s,target){
+ if(target.lane&&!target.task)return ''
+ const thread=!target.task&&target.project&&localStorage.getItem(scope+'agent12:'+target.project)
+ const rows=s.tasks.filter(j=>target.task?j.id===target.task:thread&&j.thread===thread)
+ if(!rows.length)return ''
+ if(rows.some(j=>j.status==='completed'&&j.answer?.startsWith('待审批')))return '待审批'
+ if(rows.some(j=>j.status==='dispatched'&&s.reviews15?.[j.id]))return '等待继续'
+ if(rows.at(-1).status==='failed')return '失败'
+ if(rows.some(j=>j.status==='dispatched'))return '执行中'
+ if(rows.some(j=>j.status==='ready'))return '排队中'
+ return rows.at(-1).status==='completed'?'已完成':''
+}
+function patchStats(patch){
+ let plus=0,minus=0,hunk=false
+ for(const line of patch.split('\n')){
+  if(line.startsWith('diff --git '))hunk=false
+  if(line.startsWith('@@ '))hunk=true
+  if(hunk&&line.startsWith('+'))plus++
+  if(hunk&&line.startsWith('-'))minus++
+ }
+ return {plus,minus}
+}
+export function Bench({assistant,activity20='',models=[],target,close,compose,minimize,switcher}){
  const [w,W]=useState(null),[doc,D]=useState(null),[text,T]=useState(''),[filter,F]=useState(''),[out,O]=useState(''),[busy,B]=useState(false),[pair,P]=useState(['','']),[err,E]=useState('')
  const [status,setStatus]=useState(null),[query,Query]=useState(''),[exits,Exits]=useState({})
  function refreshGit(filter=query,page=0,group=status?.group||'all'){job(async()=>{const next=await call('status',{id:w.id,filter,page,group});Query(filter);setStatus(next)})}
@@ -69,9 +92,8 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  const [partner,Partner]=useState(null)
  const others=slots.filter(i=>i!==slot)
  const lane20=target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'
- const thread20=assistant&&localStorage.getItem(scope+'agent12:'+assistant.props.project)
- const task20=thread20&&assistant.props.s.tasks.find(j=>j.thread===thread20)
- const activity20=task20&&(['ready','dispatched'].includes(task20.status)?'执行中':task20.status==='failed'?'失败':task20.status==='completed'&&task20.answer?.startsWith('待审批')?'待审批':'')
+ const stats21=React.useMemo(()=>review&&patchStats(review.patch),[review])
+ const failed21=slots.filter(i=>typeof exits[i]==='number'&&exits[i]!==0)
  const side=split&&slot>=0?(others.includes(partner)?partner:others.find(i=>exits[i]==null)??others[0]):undefined
  useEffect(()=>{
   let alive=true
@@ -163,7 +185,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  return group
  },[w,filter])
  return <div className="wb6" role="dialog" aria-label="开发工作区">
- <header><button className="files16" onClick={()=>showFiles(!filesOpen)} aria-expanded={filesOpen}>文件</button>{switcher}{stale&&<button data-sync11="" disabled={busy||dirty} title="其他窗口已更新，保留未保存的编辑" onClick={()=>manage('branches11')}>同步副本</button>}<button aria-expanded={!!status} data-git21="" title={w?.dir} disabled={busy||!w} onClick={()=>status?setStatus(null):refreshGit('')}>{status?.counts?.conflict>0?'冲突 '+status.counts.conflict+' · ':''}Git · {w?.head||'…'}</button>
+ <header><button className="files16" onClick={()=>showFiles(!filesOpen)} aria-expanded={filesOpen}>文件</button>{switcher}{stale&&<button data-sync11="" disabled={busy||dirty} title="其他窗口已更新，保留未保存的编辑" onClick={()=>manage('branches11')}>{dirty?'其他窗口有更新 · 请先保存':'同步副本'}</button>}<button aria-expanded={!!status} data-git21="" title={w?.dir} disabled={busy||!w} onClick={()=>status?setStatus(null):refreshGit('')}>{status?.counts?.conflict>0?'冲突 '+status.counts.conflict+' · ':''}Git · {w?.head||'…'}</button>
  {status&&<section data-git-panel="" aria-label="Git 本地变更" className="gitPanel21">
  <div className="row"><strong>本地变更 · {status.count}</strong><div className="grow"/><button disabled={busy} onClick={()=>refreshGit(query,status.filter===query?status.page:0)}>刷新</button><button title={w.dir} data-copy7="" onClick={()=>navigator.clipboard.writeText(w.dir).catch(()=>E('无法复制当前工作树路径'))}>复制路径</button><button onClick={()=>setStatus(null)}>关闭</button></div>
  <button disabled={busy} data-history13="" aria-expanded={!!history} onClick={()=>history?History(null):job(async()=>History(await call('history13',{id:w.id})))}>{history?'收起历史':'提交历史'} · {status.label}</button>
@@ -177,7 +199,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  {branches.names.map(n=><option key={n}>{n}</option>)}</select>
  <input aria-label="新分支名" placeholder="新分支名" value={branch} onChange={e=>Branch(e.target.value)}/><button disabled={busy||dirty||!branch.trim()} onClick={()=>manage('create11',{name:branch.trim()})}>创建</button></div>
  {!!slots.length&&<small>切换分支前请关闭当前副本的终端</small>}</>}
- {review&&<><small>{review.branch} · {review.count} 个文件 · 仅提交到此副本</small>
+ {review&&<><small>{review.branch} · {review.count} 个文件 · <span className="plus">+{stats21.plus}</span> <span className="minus">−{stats21.minus}</span> · 仅提交到此副本</small>
  <pre tabIndex={0}>{review.patch.split('\n').map((line,i)=><span key={i} className={line.startsWith('+')?'plus':line.startsWith('-')?'minus':''}>{line+'\n'}</span>)}</pre>
  <div className="row"><input aria-label="提交说明" placeholder="提交说明" value={message} maxLength={140} onChange={e=>Message(e.target.value)}/><button disabled={busy||dirty||!message.trim()} onClick={()=>manage('commit11',{message,token:review.token})}>本地提交</button><button onClick={()=>Review(null)}>取消</button></div></>}
  </div>}
@@ -219,6 +241,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  if(side===i)Partner(slot)
  Slot(i)
  }} onAuxClick={event=>{if(event.button===1&&exits[i]!=null&&!busy)job(()=>stop(i))}}>{tools.current[i]==='PowerShell'?'终端':tools.current[i]} {i+1}{exits[i]!=null&&(" · 退出 "+exits[i])}</button>)}
+ {failed21.length>0&&<button title="定位下一个异常退出的终端，不自动重启" onClick={()=>Slot(failed21[(failed21.indexOf(slot)+1)%failed21.length])}>异常退出 · {failed21.length}</button>}
  <button data-add10="" disabled={busy||slots.length===4} title="新建 PowerShell" onClick={()=>job(add)}><TerminalSquare/>终端</button><select aria-label="启动 CLI" data-cli111="" disabled={busy||slots.length===4} value="" onChange={e=>{const k=e.target.value;if(k)job(()=>add(k))}}><option value="">CLI</option><option>Codex</option><option value="DeepSeek Harness">DSH · 官方</option><option>DSH · Ollama</option>{models.filter(m=>m.startsWith('API · ')).map(m=><option key={m}>{'DSH → '+m}</option>)}</select><div className="grow"/>
   {split&&slot>=0&&others.length>1&&<select aria-label="选择并排终端" value={side} onChange={e=>Partner(Number(e.target.value))}>{others.map(i=><option key={i} value={i}>并排 · {i+1}{exits[i]!=null?' 已退出':''}</option>)}</select>}
  {slot>=0&&slots.length>1&&<button data-split8="" aria-pressed={split} onClick={()=>Split(!split)} title="并排显示当前工作树的两个终端">{split?'单栏':'并排'}</button>}
