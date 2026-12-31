@@ -17,7 +17,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  function silence(){unschedule();tail=null;waiting=false;part=false;paused=null;offset=0;if(output){output.onended=null;output.stop();output.disconnect();output=null}}
  function release(){
  if(dead)return
- dead=true;queued.length=0;revision++;silence();watch?.();clearTimeout(clock)
+ dead=true;finishCapture?.();finishCapture=null;queued.length=0;revision++;silence();watch?.();clearTimeout(clock)
  if(node){node.onaudioprocess=null;node.disconnect()}
  input?.disconnect();stream?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{})
  frames=[];preroll=[];window.removeEventListener('blur',lost)
@@ -34,14 +34,14 @@ export function duplex({phase,note,heard,end,terms=[]}){
  function discard(interrupted){silence();note('')
  desk.call('barge',interrupted?'spoken':null).catch(lost)
  }
- const queued=[]
+ let finishCapture=null;const queued=[]
  async function respond(id,pcm,recognized){
  if(!current(id))return
  if(turns>=8){end('本次已完成 8 轮');return}
  phase('decode')
  const text=rewrite(recognized??await desk.call('decodePCM',pcm),terms).trim()
  if(!current(id))return
- if(!text){
+ if(!text||((paused||waiting||output)&&/^(?:嗯+|呃+|啊+)[。！？…]*$/.test(text))){
   if(output||waiting)return // deferred noise must not stop playback that has since started
   if(paused&&offset<paused.duration){play(paused);return}
   if(paused&&tail){
@@ -57,7 +57,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  if(cut&&probe)desk.call('probeEvent','cut')
  const interrupted=cut||waiting
  cut=false;discard(interrupted)
- if(interrupted&&/^(请)?(暂停|等一下|停一下|先别说了|先停一下|停)[。！.!？?]*$/.test(text)){
+ if(/^(请)?(暂停|等一下|停一下|先别说了?|稍等一下|让我想想|先停一下|停)[。！.!？?]*$/.test(text)){
   heard(text);phase('mic');last=performance.now();return
  }
  if(/^(请)?(结束对话|停止对话|退出对话|再见)[。！.!？?]*$/.test(text)){lost();return}
@@ -68,9 +68,10 @@ export function duplex({phase,note,heard,end,terms=[]}){
  try{
   r=await desk.call('localChat',{text,voice:true,loop:true,duplex:true,interrupted})
   // The Windows worker is now free. Decode before starting stale audio.
-  while(current(id)&&queued.length){
+  while(current(id)&&(queued.length||frames.length)){
+   if(frames.length){await new Promise(resolve=>{finishCapture=resolve});continue}
    const extra=await desk.call('decodePCM',queued.shift()).catch(()=>'')
-   if(!extra?.trim()||(!next&&rewrite(extra,terms).trim()===text))continue
+   if(!extra?.trim()||/^(?:嗯+|呃+|啊+)[。！？…]*$/.test(extra.trim())||(!next&&rewrite(extra,terms).trim()===text))continue
    if(/^(请)?(结束对话|停止对话|退出对话|再见)[。！.!？?]*$/.test(extra.trim())){next=extra.trim();queued.length=0;break}
    next=(next+' '+extra.trim()).trim()
    if(next.length>=1000)break
@@ -146,7 +147,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  if(quiet<limit&&frames.length<460)return
  const pcm=new Int16Array(frames.length*512)
  frames.forEach((f,k)=>{for(let m=0;m<f.length;m++)pcm[k*512+m]=Math.round(Math.min(1,Math.max(-1,f[m]))*32767)})
- frames=[];quiet=0
+ frames=[];quiet=0;finishCapture?.();finishCapture=null
  if(generating){
   if(queued.length>=8)queued.shift()
   queued.push(pcm);return

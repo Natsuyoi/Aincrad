@@ -22,13 +22,24 @@ export function Pet24({floating=false}){
  <header style={{WebkitAppRegion:'drag'}}>Asuna · 本机助手</header>
  <img width="60" alt="" src={portrait||'avatars/a.svg'}/>
  <div style={{maxHeight:155,overflow:'auto'}}>{answer}</div>
- <Conversation/><input placeholder="发送给本机模型" value={text} onChange={e=>input(e.target.value)}/>
+ <Conversation resting={!busy&&!text}/><input placeholder="发送给本机模型" value={text} onChange={e=>input(e.target.value)}/>
  <div className="row"><button disabled={busy}>{busy?'等待回复':'发送'}</button>
  <button type="button" onClick={()=>window.desk.call('petHome')}>工作台</button>
  <button type="button" onClick={()=>window.close()}>关闭</button></div></form>
 }
-function Conversation(){
+function Conversation({resting=false}){
  const [phase,show]=useState(''),[note,say]=useState(''),[invite,ask]=useState(false)
+ const [care,setCare]=useState(()=>localStorage.getItem('pet.care12')==='1')
+ const [due,remind]=useState(false)
+ React.useEffect(()=>{
+  if(!resting||!care||phase||invite||due)return
+  const start=Date.now()
+  const t=setInterval(()=>{
+   if(document.hidden||Date.now()-start<2700000||document.activeElement?.matches('input,textarea,[contenteditable=true]'))return
+   remind(true)
+  },30000)
+  return ()=>clearInterval(t)
+ },[resting,care,phase,invite,due])
  const session=React.useRef(null)
  function stop(msg=''){
  if(!session.current)return
@@ -47,5 +58,9 @@ function Conversation(){
  }
  return <div>{phase&&<LiveSignal/>}{phase?<button type="button" data-end-b3="" onClick={()=>stop()}>{phase} · 结束</button>:<button type="button" className="tint" data-talk-b3="" onClick={()=>{if(!invite)desk.call("voiceWarm").catch(()=>{});ask(!invite)}}>与 Asuna 语音对话</button>}
  {invite&&<><small>播放中可插话。本机识别和回复，最多 8 轮或 5 分钟，失焦即停。</small><button type="button" data-begin-b3="" onClick={begin}>开启麦克风</button></>}
+ {resting&&!phase&&!invite&&<div>
+ <label><input type="checkbox" checked={care} onChange={e=>{setCare(e.target.checked);remind(false);localStorage.setItem('pet.care12',e.target.checked?'1':'0')}}/>休息提醒 · 45 分钟</label>
+ {care&&due&&<button type="button" onClick={()=>remind(false)}>休息一下吧 · 知道了</button>}
+ </div>}
  <small role="status">{note}</small></div>
 }
