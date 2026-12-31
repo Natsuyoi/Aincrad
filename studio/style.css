@@ -566,3 +566,9 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .git11 pre{max-height:24vh;overflow:auto;font:12px/1.55 Consolas,monospace;user-select:text}
 .git11 .plus{background:#37ae7626}.git11 .minus{background:#e8697524}
 .tabs10 [draggable=true]{cursor:grab}.wb6 .gitPanel21{width:min(475px,90%);max-height:70vh}
+
+.history13{margin:6px 0;padding:0 4px;max-height:172px;overflow:auto}
+.history13 li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:5px 0;font-size:12px}
+.history13 code{border-left:2px solid #9680dc;padding-left:7px;color:inherit}
+.gitFile21 [data-conflict13]{color:#c4772e}
+.tabs10:has([draggable=true]:active){outline:1px solid #9880dc}

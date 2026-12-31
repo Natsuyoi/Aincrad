@@ -12,14 +12,40 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  const [split,Split]=useState(false)
  const tools=useRef({}),restarts=useRef({})
  const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
- const drag=useRef(null)
+ const drag=useRef(null),tickets=useRef({})
+ const [history,History]=useState(null)
+ const [merge,Merge]=useState(null)
+ const hunk=merge&&doc?.file===merge.file&&/^<<<<<<<[^\n]*\n([\s\S]*?)(?:^\|{7}[^\n]*\n[\s\S]*?)?^=======\r?\n([\s\S]*?)^>>>>>>>[^\n]*(?:\n|$)/m.exec(text)
+ function choose13(i){
+  if(hunk)T(text.slice(0,hunk.index)+(i===3?hunk[1]+hunk[2]:hunk[i])+text.slice(hunk.index+hunk[0].length))
+ }
+ function conflict13(file){job(async()=>{
+  const data=await call('conflict13',{id:w.id,file})
+  D({...data,file});Merge({...data,file});T(data.text);setStatus(null);showFiles(false)
+ })}
+ function moved(i){
+  delete tickets.current[i]
+  Slots(prev=>prev.filter(n=>n!==i));Slot(prev=>prev===i?-1:prev);Partner(prev=>prev===i?null:prev)
+ }
+ function drop13(ev){
+  const token=ev.dataTransfer.getData('application/x-aincrad-terminal')
+  if(!token||drag.current!=null)return
+  ev.preventDefault()
+  job(async()=>{
+   const i=[0,1,2,3].find(n=>!slots.includes(n))
+   if(i==null)throw Error('请先腾出一个终端位置')
+   const next=await call('take13',{id:w.id,slot:i,token})
+   tools.current[i]=next.tool;tickets.current[i]=next.token
+   Exits(prev=>({...prev,[i]:undefined}));Slots(prev=>[...prev,i]);Slot(i)
+  })
+ }
  const [branches,Branches]=useState(null),[branch,Branch]=useState(''),[review,Review]=useState(null),[message,Message]=useState(''),[stale,Stale]=useState(false)
  const publish=()=>localStorage.setItem('lane11:'+w.id,crypto.randomUUID())
  useEffect(()=>{
   if(!w)return
   function changed(e){
    if(e.key!=='lane11:'+w.id)return
-   Stale(true);Review(null);Branches(null);setStatus(null)
+   Stale(true);History(null);Review(null);Branches(null);setStatus(null)
   }
   window.addEventListener('storage',changed)
   return ()=>window.removeEventListener('storage',changed)
@@ -30,7 +56,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
   if(op!=='branches11'){
    await call(op,{id:w.id,oid:branches?.oid,...extra})
    publish();Review(null);Branch('')
-   if(op==='commit11')Message('')
+   History(null);if(op==='commit11')Message('')
   }
   const updated=await call('open',target)
   if(updated.id!==w.id)throw Error('副本已变更，请重新打开')
@@ -43,12 +69,25 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  const [partner,Partner]=useState(null)
  const others=slots.filter(i=>i!==slot)
  const side=split&&slot>=0?(others.includes(partner)?partner:others.find(i=>exits[i]==null)??others[0]):undefined
- useEffect(()=>{call('open',target).then(W).catch(e=>E(e.message))},[])
+ useEffect(()=>{
+  let alive=true
+  call('open',target).then(async next=>{
+   if(!alive)return
+   const file=localStorage.getItem(scope+'file13:'+next.id)
+   if(!target.task&&file&&next.files.includes(file)){
+    const saved=await call('read',{id:next.id,file}).catch(()=>null)
+    if(alive&&saved){D({...saved,file});T(saved.text)}
+   }
+   if(alive)W(next)
+  }).catch(e=>{if(alive)E(e.message)})
+  return ()=>{alive=false}
+ },[])
+ useEffect(()=>{if(w&&doc&&!target.task)localStorage.setItem(scope+'file13:'+w.id,doc.file)},[doc?.file,w?.id])
  useEffect(()=>{if(w)return ()=>{call('dispose',{id:w.id}).catch(()=>{})}},[w?.id])
  async function add(tool='PowerShell'){
  const i=[0,1,2,3].find(k=>!slots.includes(k))
  if(i===undefined)return
- await call('start',{id:w.id,slot:i,tool})
+ tickets.current[i]=(await call('start',{id:w.id,slot:i,tool})).token
  Exits(prev=>({...prev,[i]:undefined}));tools.current[i]=tool
  Slots(a=>[...a,i]);Slot(i)
  }
@@ -74,8 +113,14 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  },[dirty])
  function safe(){return !dirty||window.confirm('放弃未保存的修改？')}
  async function job(fn){if(busy)return;E('');B(true);try{await fn()}catch(e){E(e.message)}finally{B(false)}}
- function read(file){if(safe())job(async()=>{const d=await call('read',{id:w.id,file});D({...d,file});T(d.text);showFiles(false)})}
- function save(){if(dirty)job(async()=>{const hash=await call('save',{id:w.id,file:doc.file,hash:doc.hash,text});D({...doc,text,hash});publish();if(url&&doc.file.startsWith('frontend/'))Stamp(x=>x+1)})}
+ function read(file){if(safe())job(async()=>{Merge(null);const d=await call('read',{id:w.id,file});D({...d,file});T(d.text);showFiles(false)})}
+ function save(){if(dirty)job(async()=>{const hash=await call('save',{id:w.id,file:doc.file,hash:doc.hash,text});D({...doc,text,hash});publish()
+ if(merge?.file===doc.file){
+  const fresh=await call('conflict13',{id:w.id,file:doc.file})
+  if(fresh.hash!==hash)throw Error('磁盘已变化，请重新读取')
+  Merge({...fresh,file:doc.file})
+ }
+ ;if(url&&doc.file.startsWith('frontend/'))Stamp(x=>x+1)})}
  function action(a,file,area){job(async()=>{Slot(-1)
  O('执行中…');O(await call(a,{id:w.id,file,area}))})}
  const group=React.useMemo(()=>{
@@ -87,6 +132,8 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  <header><button className="files16" onClick={()=>showFiles(!filesOpen)} aria-expanded={filesOpen}>文件</button>{switcher}{stale&&<button data-sync11="" disabled={busy||dirty} title="其他窗口已更新，保留未保存的编辑" onClick={()=>manage('branches11')}>同步副本</button>}<button aria-expanded={!!status} data-git21="" title={w?.dir} disabled={busy||!w} onClick={()=>status?setStatus(null):refreshGit('')}>Git · {w?.head||'…'}</button>
  {status&&<section data-git-panel="" aria-label="Git 本地变更" className="gitPanel21">
  <div className="row"><strong>本地变更 · {status.count}</strong><div className="grow"/><button disabled={busy} onClick={()=>refreshGit(query,status.filter===query?status.page:0)}>刷新</button><button title={w.dir} data-copy7="" onClick={()=>navigator.clipboard.writeText(w.dir).catch(()=>E('无法复制当前工作树路径'))}>复制路径</button><button onClick={()=>setStatus(null)}>关闭</button></div>
+ <button disabled={busy} data-history13="" aria-expanded={!!history} onClick={()=>history?History(null):job(async()=>History(await call('history13',{id:w.id})))}>{history?'收起历史':'提交历史'} · {status.label}</button>
+ {history&&<ol className="history13">{history.map(([sha,date,title])=><li key={sha}><code>{sha}</code><span className="clip" title={title}>{title}</span><small>{date}</small></li>)}</ol>}
  {!target.task&&<div className="git11">
  <div className="row"><button disabled={busy||dirty} data-popup11="" onClick={()=>job(()=>window.desk.call('window16',{project:target.project,lane:target.lane??0}))}>另窗打开</button>
  <button data-branches11=""  disabled={busy||dirty} onClick={()=>branches?Branches(null):manage('branches11')}>{branches?'收起分支':'本地分支'}</button>
@@ -107,7 +154,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  {!!status.count&&<form className="row gitFind5" onSubmit={e=>{e.preventDefault();refreshGit()}}><input className="grow" aria-label="筛选变更路径" placeholder="按路径筛选全部变更" value={query} maxLength={128} onChange={e=>Query(e.target.value)}/><button disabled={busy}>筛选</button>{(query||status.filter)&&<button type="button" disabled={busy} onClick={()=>refreshGit('')}>清除</button>}</form>}
  {status.filter&&<small data-matched5="">匹配 {status.matched} 项</small>}
  {!status.count&&<p>工作树干净</p>}
- {status.items.map(row=><div className="gitFile21" key={row.file}><code data-kind10={row.conflict?'conflict':row.code==='??'?'new':row.code[0]===' '?'working':row.code[1]===' '?'staged':'mixed'} title={row.code}>{row.conflict?'冲突':row.code==='??'?'未跟踪':row.code[0]===' '?'未暂存':row.code[1]===' '?'已暂存':'两处修改'}</code><span title={row.file}>{row.file}</span>{w.files.includes(row.file)&&!row.code.includes('D')&&<button disabled={busy} data-open-change={row.file} onClick={()=>{setStatus(null);read(row.file)}}>打开</button>}{!target.task&&row.allowed&&!row.conflict&&row.code[1]!==' '&&!row.code.includes('D')&&<button disabled={busy||dirty} onClick={()=>manage('stage11',{file:row.file})}>暂存</button>}{row.allowed&&row.code!=='??'&&<button disabled={busy} data-diff-file={row.file} onClick={()=>{setStatus(null);action('diff',row.file)}}>差异</button>}{row.allowed&&!row.conflict&&row.code!=='??'&&row.code[0]!==' '&&row.code[1]!==' '&&<><button disabled={busy} data-index21="" onClick={()=>{setStatus(null);action('diff',row.file,'index')}}>暂存区</button><button disabled={busy} data-working21="" onClick={()=>{setStatus(null);action('diff',row.file,'worktree')}}>工作区</button></>}</div>)}
+ {status.items.map(row=><div className="gitFile21" key={row.file}><code data-kind10={row.conflict?'conflict':row.code==='??'?'new':row.code[0]===' '?'working':row.code[1]===' '?'staged':'mixed'} title={row.code}>{row.conflict?'冲突':row.code==='??'?'未跟踪':row.code[0]===' '?'未暂存':row.code[1]===' '?'已暂存':'两处修改'}</code><span title={row.file}>{row.file}</span>{row.allowed&&row.conflict&&!target.task&&<button data-conflict13="" disabled={dirty||busy} onClick={()=>conflict13(row.file)}>处理冲突</button>}{w.files.includes(row.file)&&!row.code.includes('D')&&<button disabled={busy} data-open-change={row.file} onClick={()=>{setStatus(null);read(row.file)}}>打开</button>}{!target.task&&row.allowed&&!row.conflict&&row.code[1]!==' '&&!row.code.includes('D')&&<button disabled={busy||dirty} onClick={()=>manage('stage11',{file:row.file})}>暂存</button>}{row.allowed&&row.code!=='??'&&<button disabled={busy} data-diff-file={row.file} onClick={()=>{setStatus(null);action('diff',row.file)}}>差异</button>}{row.allowed&&!row.conflict&&row.code!=='??'&&row.code[0]!==' '&&row.code[1]!==' '&&<><button disabled={busy} data-index21="" onClick={()=>{setStatus(null);action('diff',row.file,'index')}}>暂存区</button><button disabled={busy} data-working21="" onClick={()=>{setStatus(null);action('diff',row.file,'worktree')}}>工作区</button></>}</div>)}
  </section>}<div className="grow"/>
   {w&&<><button className={show?'tint':''} data-live10="" disabled={loading} onClick={preview}><Globe/>{loading?'正在启动…':show?'隐藏预览':url?'查看预览':'实时预览'}</button><button disabled={busy||!!url||loading} onClick={()=>action('install')}>安装依赖</button><button disabled={busy||!!url} onClick={()=>action('test')}><FlaskConical/>测试</button><button onClick={()=>action('diff')}><GitCompare/>差异</button></>}
  <button data-min11="" onClick={minimize}><PanelBottom/>收起</button><button onClick={()=>{if(safe())close()}}>关闭</button></header>
@@ -117,13 +164,17 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  <Seam kind="grip11" axis="x" ratio={sizes[0]/100} reset={0.21} reverse={false} set={v=>resize(0,v)}/><div className={slot===-2&&!doc&&!show?"body6 focus13":"body6"} style={{'--term':(slot===-2&&!doc&&!show?70:sizes[2])+'%'}}><header><small className="clip grow">{doc?.file||'选择文件'}{dirty?' •':''}</small>
  {doc&&/\.(py|tsx?|jsx?|vue)$/.test(doc.file)&&<button onClick={()=>{const v=[...pair];v[doc.file.endsWith('.py')?0:1]=doc.file;P(v)}}>选作{doc.file.endsWith('.py')?'后端':'前端'}</button>}
  {!target.lane&&pair.every(Boolean)&&<button title={pair.join(' + ')} onClick={()=>{if(safe())compose(pair)}}>交给 Asuna · 基于 HEAD</button>}
+ {merge&&doc?.file===merge.file&&(hunk?<>{[['当前',1],['传入',2],['两者',3]].map(([name,i])=><button key={i} data-pick13={i} disabled={busy} onClick={()=>choose13(i)}>保留{name}</button>)}</>:<button data-resolve13="" disabled={dirty||busy} onClick={()=>job(async()=>{
+ await call('resolve13',{id:w.id,file:merge.file,token:merge.token})
+ Merge(null);publish();setStatus(await call('status',{id:w.id}))
+ })}>{dirty?'先保存再暂存':'已解决 · 暂存'}</button>)}
  <button data-save11="" disabled={!dirty||busy} onClick={save}>保存</button></header>
   <div className="pair11" style={{gridTemplateColumns:show?sizes[1]+'% 6px minmax(0,1fr)':'1fr'}}>{show&&<Seam kind="grip11" axis="x" ratio={sizes[1]/100} reset={0.48} reverse={false} set={v=>resize(1,v)}/>}{url&&<div className="live10"  hidden={!show}><header><small className="grow">{url}</small><button onClick={()=>Stamp(x=>x+1)}>刷新</button><button onClick={()=>call('previewStop',{id:w.id}).then(()=>{Url('');Show(false)}).catch(e=>E(e.message))}>停止服务</button></header><iframe key={stamp} title="实时预览" sandbox="allow-scripts allow-forms allow-same-origin" referrerPolicy="no-referrer" src={url}/></div>}
  <div className="edit6" ><pre ref={ref}>{text.split('\n').map((_,i)=>i+1).join('\n')}</pre><textarea disabled={!doc} aria-label="源码编辑器" wrap="off" spellCheck={false} value={text} onScroll={e=>ref.current.scrollTop=e.target.scrollTop} onChange={e=>T(e.target.value)} onKeyDown={e=>{e.stopPropagation();if(e.ctrlKey&&e.key==='s'){e.preventDefault();save()}}}/></div>
- </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10">{assistant&&<button data-agent12="" className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Asuna</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
- {slots.map(i=><button key={i} title={w.dir} data-slot={i} draggable onDragStart={e=>{drag.current=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i+1))}} onDragEnd={()=>{drag.current=null}} onDragOver={e=>{if(drag.current!=null)e.preventDefault()}} onDrop={e=>{
+ </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10" title="可从同一工作树的其他窗口拖入运行中的终端" onDragOver={ev=>{if(ev.dataTransfer.types.includes('application/x-aincrad-terminal'))ev.preventDefault()}} onDrop={drop13}>{assistant&&<button data-agent12="" className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Asuna</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
+ {slots.map(i=><button key={i} title={w.dir} data-slot={i} draggable onDragStart={e=>{drag.current=i;if(tickets.current[i])e.dataTransfer.setData('application/x-aincrad-terminal',tickets.current[i]);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i+1))}} onDragEnd={()=>{drag.current=null}} onDragOver={e=>{if(drag.current!=null)e.preventDefault()}} onDrop={e=>{
  e.preventDefault()
- const from=drag.current;drag.current=null
+ const from=drag.current;if(from==null)return;e.stopPropagation();drag.current=null
  if(from===i||!slots.includes(from))return
  const next=slots.filter(x=>x!==from)
  next.splice(slots.indexOf(i),0,from);Slots(next)
@@ -137,7 +188,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  {slot>=0&&exits[slot]!=null&&<button disabled={busy} data-restart7="" title={w.dir} onClick={()=>job(async()=>{
  const tool=tools.current[slot]
  await call('stop',{id:w.id,slot})
- try{await call('start',{id:w.id,slot,tool})}
+ try{tickets.current[slot]=(await call('start',{id:w.id,slot,tool})).token}
  catch(err){Slots(a=>a.filter(k=>k!==slot));Slot(-1);throw err}
  Exits(prev=>({...prev,[slot]:undefined}));restarts.current[slot]=(restarts.current[slot]||0)+1
  })}>重启终端</button>}
@@ -149,11 +200,11 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  }})}</div>}
  {slot===-1&&<pre className="term6">{out||w.dir}</pre>}
  <div className="panes8" data-panes8="" hidden={slot<0}>
- {slots.map(i=><Terminal key={i+':'+(restarts.current[i]||0)} id={w.id} slot={i} report={code=>Exits(prev=>({...prev,[i]:code}))} active={slot===i} visible={slot===i||side===i} error={E}/>)}
+ {slots.map(i=><Terminal key={i+':'+(restarts.current[i]||0)} id={w.id} slot={i} ticket={tickets.current[i]} moved={moved} report={code=>Exits(prev=>({...prev,[i]:code}))} active={slot===i} visible={slot===i||side===i} error={E}/>)}
  </div>
  </div></div>}</div>
 }
-function Terminal({id,slot,active,visible,error,report}){
+function Terminal({id,slot,ticket,moved,active,visible,error,report}){
  const [trust,Trust]=useState(false)
  const host=useRef(),term=useRef()
  useEffect(()=>{
@@ -161,7 +212,7 @@ function Terminal({id,slot,active,visible,error,report}){
  const fit=new FitAddon()
  term.current=x;x.loadAddon(fit);x.open(host.current)
  let alive=true,timer,idle=0
- const send=(name,v)=>call(name,{id,slot,...v}).catch(e=>{if(alive)error(e.message)})
+ const send=(name,v)=>call(name,{id,slot,ticket,...v}).catch(e=>{if(alive)error(e.message)})
  x.onData(data=>{for(let i=0;i<data.length;i+=32768)send('input',{data:data.slice(i,i+32768)})})
  x.onResize(size=>send('resize',size))
  const resize=()=>{if(host.current?.clientWidth>50&&host.current.clientHeight>30)fit.fit()}
@@ -169,6 +220,7 @@ function Terminal({id,slot,active,visible,error,report}){
  async function poll(){
  const result=await send('drain',{withState:true})
  if(!alive||result===undefined)return
+ if(result.moved){moved(slot);return}
  const {data,done,code}=result
  if(done){report(code??'?');if(data)x.write(data);return}
  if(data)idle=0

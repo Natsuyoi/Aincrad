@@ -149,7 +149,17 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  await waitPause()
  if(cp.pending.length&&Object.keys(cp.done).length)continue
  if(jobs.every(j=>cp.done[j.id])){accept(null);break}
- const wave=jobs.filter(j=>!cp.done[j.id]&&j.needs.every(k=>cp.done[k]))
+ // A single writer per file per wave. Chain sibling edits before checkpointing.
+ const ready=jobs.filter(j=>!cp.done[j.id]&&j.needs.every(k=>cp.done[k]))
+ const writers=new Map(),wave=[]
+ for(const job of ready){
+  const owner=writers.get(job.file)
+  if(owner){
+   job.needs=[...job.needs,owner.id]
+   note('同文件串行',job.id+' ← '+owner.id+' · '+job.file)
+  }else{writers.set(job.file,job);wave.push(job)}
+ }
+ if(wave.length<ready.length)checkpoint()
  if(!wave.length)throw Error('没有就绪任务')
  note('就绪队列',wave.map(t=>t.id+' ← '+(t.needs.join(',')||'起点')).join('\n'))
  await pool(wave,async t=>{

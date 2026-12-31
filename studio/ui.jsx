@@ -316,6 +316,7 @@ function App(){
  P('')
  if(!b){focusBench(null);return}
  const key=b.task||(b.lane?b.project+':lane:'+b.lane:b.project)
+ if(b.project&&!b.task)localStorage.setItem(scope+'recent13:'+b.project,String(b.lane||0))
  Spaces(prev=>prev.some(x=>x.key===key)?prev:[...prev,{...b,key}]);focusBench(key)
  }
  function closeBench(key){Spaces(a=>a.filter(x=>x.key!==key));focusBench(null)}
@@ -432,6 +433,7 @@ function App(){
    ...hot.map(j=>({key:'task:'+j.id,icon:Clock3,name:j.question,group:'执行中',act:()=>jump(j)})),
    ...ops.slice(0,2),
    ...s.projects.map(p=>({key:'code:'+p.id,icon:Code2,name:p.name,group:'开发工作区',alias:'代码 terminal',act:()=>setBench({project:p.id})})),
+   ...s.projects.filter(p=>['0','1','2'].includes(localStorage.getItem(scope+'recent13:'+p.id))).map(p=>({key:'restore13:'+p.id,icon:Code2,name:'继续上次工作区 · '+p.name,group:'恢复',act:()=>setBench({project:p.id,lane:Number(localStorage.getItem(scope+'recent13:'+p.id))})})),
    ...spaces.filter(b=>b.task).map(b=>({key:'patch:'+b.key,icon:GitBranch,name:workspaceName(b),group:'交付',act:()=>focusBench(b.key)})),
    ...ops.slice(2),
    ...s.projects.map(p=>({key:'project:'+p.id,icon:Folder,name:p.name,group:'项目详情',act:()=>git(p.id)})),
@@ -478,6 +480,7 @@ function App(){
  {panel&&<aside className="panel" style={{width:['团队','记忆','扩展','模型'].includes(panel)?Math.max(346,wide):wide}}><div className="grab left" onPointerDown={e=>resize(e,R,true)}/><header>{panel}<div className="grow"/><button onClick={()=>P('')}><X/></button></header>
  <div className="scroll grow">
  {panel==='项目'&&project&&<><strong>{project.name}</strong><small>{project.folder}</small><button className="tint" onClick={()=>setBench({project:repo})}>开发工作区</button><label>首次打开基于已提交版本，之后恢复上次工作树</label>
+ {['0','1','2'].includes(localStorage.getItem(scope+'recent13:'+repo))&&<button data-resume13="" title="重新打开上次的工作树和已保存文件，不重放命令" onClick={()=>setBench({project:repo,lane:Number(localStorage.getItem(scope+'recent13:'+repo))})}>继续上次工作区</button>}
  <div className="row">{[1,2].map(lane=><button key={lane} data-lane={lane} onClick={()=>setBench({project:repo,lane})}>独立副本 {lane}</button>)}</div><button onClick={()=>git(repo)}><RefreshCw/>刷新</button>
  {!info?'读取中…':info.error||<><p>{info.branch} · {info.trees.length} 个工作树</p>{info.worktrees?.map(row=><div key={row.id} title={row.id} style={{overflowWrap:'anywhere',paddingBlock:4}}>{row.label}</div>)}{info.conflicts>0&&<strong>冲突 · {info.conflicts}</strong>}<label>工作区变更 · {info.changed.length} 项</label>{info.changed.slice(0,60).map(f=><div key={f}>{f}</div>)}<label>最近提交</label>{info.log.map((x,i)=><div className="person" key={i}>{x}</div>)}</>}
  <button onClick={()=>confirmOp('移除项目？保留文件和会话',async()=>{await api('project.remove',{project:repo});P('')})}>移除项目</button></>}

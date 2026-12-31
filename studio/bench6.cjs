@@ -1,6 +1,13 @@
 const fs=require('fs'),p=require('path'),{spawn}=require('child_process')
 const {create,root,checked,eligible,install,suite,git,env,layout}=require('./stack6.cjs')
 const hash=s=>require('crypto').createHash('sha256').update(s).digest('hex')
+// One-use transfer capabilities, shared only inside the main process.
+const tickets13=new Map()
+function offer13(shells,key,id,t){
+ const token=require('crypto').randomUUID()
+ t.ticket=token;tickets13.set(token,{shells,key,id,t})
+ return {token,tool:t.tool,pid:t.child.pid}
+}
 module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,terminalSafe,closingTerminals=new Set()}){
  const managed=new Set()
  const opened=new Set(),shells=new Map(),views=new Map()
@@ -10,7 +17,7 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
   if(retiring.has(id))return retiring.get(id)
   const t=shells.get(id)
   if(!t)return Promise.resolve()
-  shells.delete(id)
+  shells.delete(id);tickets13.delete(t.ticket)
   if(t.exited)return Promise.resolve()
   t.closing=true
   const drain=new Promise(resolve=>{
@@ -105,6 +112,14 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  const slot=v.slot??0
  if(!Number.isInteger(slot)||slot<0||slot>3)throw Error('终端编号无效')
  const key=id+':'+slot
+ if(action==='take13'){
+  const entry=tickets13.get(v.token)
+  if(!entry||entry.id!==id||entry.shells===shells||entry.shells.get(entry.key)!==entry.t||entry.t.exited||entry.t.closing)throw Error('仅可移动同一工作树的运行中终端')
+  if(stopping||win.isDestroyed()||shells.has(key)||retiring.has(key))throw Error('目标终端位置已占用')
+  tickets13.delete(v.token);entry.shells.delete(entry.key)
+  shells.set(key,entry.t)
+  return offer13(shells,key,id,entry.t)
+ }
  if(action==='dispose'){stopView(id);await Promise.all([0,1,2,3].map(i=>end(id+':'+i)));return}
  if(action==='previewStop'){stopView(id);return}
  if(action==='preview'){
@@ -159,7 +174,7 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  }
  }
  const child=require('./native11/lib/index.js').spawn(exe,args,{name:'xterm-256color',cols:96,rows:16,cwd:test&&name==="Codex"&&process.argv.includes("--cli111")&&slot===2?p.resolve(__dirname,"../.."):dir,env:{...env,...extra,TERM:'xterm-256color'},useConpty:true,useConptyDll:true})
- const t={child,queue:'',paused:false,exited:false}
+ const t={child,tool:name,queue:'',paused:false,exited:false}
  shells.set(key,t)
  if(test)console.log('PTY opened',child.pid)
  child.onData(s=>{
@@ -168,10 +183,14 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  if(t.queue.length>524288&&!t.paused){child.pause();t.paused=true}
  })
  child.onExit(({exitCode})=>{if(test)console.log('PTY exited',child.pid);t.exited=true;t.exitCode=exitCode;t.queue+='\r\n[exit '+exitCode+']\r\n'})
- return
+ return offer13(shells,key,id,t)
  }
  if(['drain','input','resize'].includes(action)){
  const t=shells.get(key)
+ if(v.ticket&&t?.ticket!==v.ticket){
+  if(action==='drain')return {moved:true,data:'',done:true}
+  return
+ }
  if(!t&&(stopping||retiring.has(key))){
   if(action==='drain')return v.withState===true?{data:'',done:true,code:null}:''
   if(action==='resize')return
@@ -193,6 +212,28 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  return
  }
  return lockTree(dir,undefined,async()=>{
+ if(action==='history13'){
+  const log=await git(dir,'--no-pager','log','-14','--date=short','--format=%h%x09%ad%x09%s')
+  return log.trim().split('\n').map(line=>line.split('\t').slice(0,3))
+ }
+ if(action==='conflict13'||action==='resolve13'){
+  if(!managed.has(id)||!eligible(v.file))throw Error('只能处理独立工作区的文本文件')
+  async function snapshot13(){
+   const index=await git(dir,'--literal-pathspecs','ls-files','-u','-z','--',v.file)
+   if(!index)throw Error('冲突已变化，请刷新')
+   const data=fs.readFileSync(checked(dir,v.file),'utf8')
+   if(data.includes('\0')||data.includes('\ufffd'))throw Error('仅支持 UTF-8 文本')
+   return {text:data,hash:hash(data),token:hash(index+'\0'+data)}
+  }
+  const current=await snapshot13()
+  if(action==='conflict13')return current
+  if(v.token!==current.token)throw Error('版本已变化，请重新读取')
+  if(/^(?:<{7,}|={7,}|>{7,}|\|{7,})(?:\s|$)/m.test(current.text))throw Error('请先解决所有冲突标记')
+  await consent(dir,'标记为已解决并暂存：'+v.file)
+  if((await snapshot13()).token!==current.token)throw Error('文件或索引已变化')
+  await git(dir,'-c','core.hooksPath='+(process.platform==='win32'?'NUL':'/dev/null'),'--literal-pathspecs','add','--',v.file)
+  return true
+ }
  if(['branches11','create11','switch11','review11','commit11','stage11'].includes(action)){
   if(!managed.has(id))throw Error('交付工作树只允许审阅')
   const {isBranchNameValid}=require('./out/guard7.cjs')
@@ -209,6 +250,7 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
    checked(dir,v.file)
    await consent(dir,'暂存此文件的当前磁盘内容：'+v.file)
    checked(dir,v.file)
+   if(await cmd('--literal-pathspecs','ls-files','-u','-z','--',v.file))throw Error('请从冲突视图标记解决')
    await cmd('--literal-pathspecs','add','--',v.file)
    return true
   }
