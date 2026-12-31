@@ -13,7 +13,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  let lastMeter=0,dead=false,stream,ctx,node,input,output,revision=0,chain=Promise.resolve(),watch,clock,last=performance.now()
  const prefs14=()=>{try{return JSON.parse(localStorage.getItem('asuna.care14')||'{}')}catch{return {}}}
  let tone15=null
- const speed14=()=>({温柔:.96,明快:1.05,专注:1.02})[tone15||prefs14().style]||1
+ const speed14=()=>({倾听:.95,温柔:.96,明快:1.05,专注:1.02})[tone15||prefs14().style]||1
  let rate14=1
  let tail=null,waiting=false,part=false
  let generating=false,paused=null,offset=0,began=0,cut=false
