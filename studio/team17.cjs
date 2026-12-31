@@ -43,7 +43,7 @@ async function pet(text,signal,local=false,context=null,custom=null,onPart=null,
   method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({model:process.env.AINCRAD_LOCAL_MODEL,stream:!!onPart,keep_alive:context?180:0,think:false,
     options:{num_predict:onPart?(short?32:48):context?48:160,...(context&&(!onPart||short)?{stop:["。"]}:{}),num_thread:2},
-    messages:[{role:'system',content:(custom||'你是 Asuna。简洁回答，区分建议与已执行的操作。')+(short?'\n刚被打断，请按最新要求用一句简短中文回答，尽量十二字内，不复述问题。':onPart?'\n语音模式：先用四至八字说完整结论，以句号结束。只在必要时再补充一句，不列举，不使用 Markdown。':context?'\n当前是实时语音对话，用自然中文简短回答，只说一句完整的话，最多二十个字，直接回答重点，不列举，不使用 Markdown。':'')},...(context||[]),{role:'user',content:text.trim()}]})
+    messages:[{role:'system',content:(custom||'你是 Asuna。简洁回答，区分建议与已执行的操作。')+(short?'\n刚被打断，请按最新要求用一句简短中文回答，尽量八字内，不复述问题。':onPart?'\n语音模式：先用三至六字说完整结论，以句号结束。只在必要时再补充一句，不列举，不使用 Markdown。':context?'\n当前是实时语音对话，用自然中文简短回答，只说一句完整的话，最多二十个字，直接回答重点，不列举，不使用 Markdown。':'')},...(context||[]),{role:'user',content:text.trim()}]})
  })
  if(!res.ok)throw Error('local offline')
  if(onPart)return readVoice(res.body,signal,onPart,short)
@@ -67,7 +67,7 @@ async function readVoice(body,signal,onPart,short=false){
    if(data.error||data.model!==process.env.AINCRAD_LOCAL_MODEL)throw Error('voice model')
    text+=data.message?.content||''
    if(text.length>320)throw Error('voice length')
-   const split=text.trimStart().match(/^.{2,40}?[。！？；\n]|^.{4,18}?[，]/u)
+   const split=text.trimStart().match(/^.{2,40}?[。！？；\n]|^.{3,18}?[，：]/u)
    if(!first&&split&&/[\p{L}\p{N}]/u.test(split[0])){
     first=split[0].trim()
     onPart(first)

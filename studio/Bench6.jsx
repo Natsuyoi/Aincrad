@@ -12,7 +12,9 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  const [split,Split]=useState(false)
  const tools=useRef({}),restarts=useRef({})
  const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
- const side=split&&slot>=0?slots.find(i=>i!==slot):undefined
+ const [partner,Partner]=useState(null)
+ const others=slots.filter(i=>i!==slot)
+ const side=split&&slot>=0?(others.includes(partner)?partner:others.find(i=>exits[i]==null)??others[0]):undefined
  useEffect(()=>{call('open',target).then(W).catch(e=>E(e.message))},[])
  useEffect(()=>{if(w)return ()=>{call('dispose',{id:w.id}).catch(()=>{})}},[w])
  async function add(tool='PowerShell'){
@@ -24,6 +26,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  }
  async function stop(which=slot){
  await call('stop',{id:w.id,slot:which})
+ if(partner===which)Partner(null)
  const left=slots.filter(i=>i!==which);Slots(left);if(slot===which)Slot(left.at(-1)??-1)
  }
  async function preview(){
@@ -59,7 +62,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  {!!status.count&&<div className="row" data-groups8="">{[['all','全部'],['staged','已暂存'],['working','工作区'],['conflict','冲突']].map(([k,label])=><button key={k} disabled={busy} data-group8={k} aria-pressed={status.group===k} className={status.group===k?'tint':''} onClick={()=>refreshGit(query,0,k)}>{label} {status.counts[k]}</button>)}</div>}
  {!!status.count&&!status.matched&&<small>当前筛选没有变更</small>}
  {status.matched>60&&<div className="row" data-pages6=""><button disabled={busy||!status.page} onClick={()=>refreshGit(status.filter,status.page-1)}>上一页</button><small>{status.page*60+1}–{status.page*60+status.items.length} / {status.matched}</small><button disabled={busy||(status.page+1)*60>=status.matched} onClick={()=>refreshGit(status.filter,status.page+1)}>下一页</button></div>}
- <small title={w.dir} data-tree7="">{target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'} · {status.label} · {status.head}{status.tracking&&(" ↑"+status.tracking.ahead+" ↓"+status.tracking.behind)}</small>
+ <small title={w.dir} data-tree7="" aria-live="polite">{status.count?("变更 "+status.count+" · "):"工作区干净 · "}{target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'} · {status.label} · {status.head}{status.tracking&&(" ↑"+status.tracking.ahead+" ↓"+status.tracking.behind)}</small>
  {!!status.count&&<form className="row gitFind5" onSubmit={e=>{e.preventDefault();refreshGit()}}><input className="grow" aria-label="筛选变更路径" placeholder="按路径筛选全部变更" value={query} maxLength={128} onChange={e=>Query(e.target.value)}/><button disabled={busy}>筛选</button>{(query||status.filter)&&<button type="button" disabled={busy} onClick={()=>refreshGit('')}>清除</button>}</form>}
  {status.filter&&<small data-matched5="">匹配 {status.matched} 项</small>}
  {!status.count&&<p>工作树干净</p>}
@@ -79,6 +82,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10">{assistant&&<button data-agent12="" className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Asuna</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
  {slots.map(i=><button key={i} title={w.dir} data-slot={i} className={slot===i?'tint':''} onClick={()=>Slot(i)} onAuxClick={event=>{if(event.button===1&&exits[i]!=null&&!busy)job(()=>stop(i))}}>{tools.current[i]==='PowerShell'?'终端':tools.current[i]} {i+1}{exits[i]!=null&&(" · 退出 "+exits[i])}</button>)}
  <button data-add10="" disabled={busy||slots.length===4} title="新建 PowerShell" onClick={()=>job(add)}><TerminalSquare/>终端</button><select aria-label="启动 CLI" data-cli111="" disabled={busy||slots.length===4} value="" onChange={e=>{const k=e.target.value;if(k)job(()=>add(k))}}><option value="">CLI</option><option>Codex</option><option value="DeepSeek Harness">DSH · 官方</option><option>DSH · Ollama</option>{models.filter(m=>m.startsWith('API · ')).map(m=><option key={m}>{'DSH → '+m}</option>)}</select><div className="grow"/>
+  {split&&slot>=0&&others.length>1&&<select aria-label="选择并排终端" value={side} onChange={e=>Partner(Number(e.target.value))}>{others.map(i=><option key={i} value={i}>并排 · {i+1}{exits[i]!=null?' 已退出':''}</option>)}</select>}
  {slot>=0&&slots.length>1&&<button data-split8="" aria-pressed={split} onClick={()=>Split(!split)} title="并排显示当前工作树的两个终端">{split?'单栏':'并排'}</button>}
  {slot>=0&&exits[slot]!=null&&<button disabled={busy} data-restart7="" title={w.dir} onClick={()=>job(async()=>{
  const tool=tools.current[slot]
