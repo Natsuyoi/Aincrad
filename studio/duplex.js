@@ -44,6 +44,14 @@ export function duplex({phase,note,heard,end,terms=[]}){
  if(!text){
   if(output||waiting)return // deferred noise must not stop playback that has since started
   if(paused&&offset<paused.duration){play(paused);return}
+  if(paused&&tail){
+   const task=tail
+   waiting=true
+   const next=await task
+   if(!current(id)||task!==tail)return
+   waiting=false;tail=null;paused=null;offset=0;cut=false
+   if(next){part=true;play(next);return}
+  }
   silence();cut=false;phase('mic');return
  }
  if(cut&&probe)desk.call('probeEvent','cut')
@@ -134,7 +142,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  }else frames.push(x)
  if(voiced){last=performance.now();quiet=0}else quiet++
  // 512 samples @16k. Finish short interruptions sooner.
- const limit=cut?13:frames.length-quiet>=42?15:19
+ const limit=cut?13:frames.length-quiet>=42?15:18
  if(quiet<limit&&frames.length<460)return
  const pcm=new Int16Array(frames.length*512)
  frames.forEach((f,k)=>{for(let m=0;m<f.length;m++)pcm[k*512+m]=Math.round(Math.min(1,Math.max(-1,f[m]))*32767)})

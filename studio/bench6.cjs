@@ -2,6 +2,7 @@ const fs=require('fs'),p=require('path'),{spawn}=require('child_process')
 const {create,root,checked,eligible,install,suite,git,env,layout}=require('./stack6.cjs')
 const hash=s=>require('crypto').createHash('sha256').update(s).digest('hex')
 module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,terminalSafe,closingTerminals=new Set()}){
+ const managed=new Set()
  const opened=new Set(),shells=new Map(),views=new Map()
  const retiring=new Map()
  let stopping=false
@@ -67,6 +68,7 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  }
  const dir=root(profile,id)
  const files=(await git(dir,'ls-files','-z')).split('\0').filter(eligible)
+ if(!v.task)managed.add(id)
  opened.add(id)
  return {id,files,dir,kind:layout(dir).kind,head:(await git(dir,'rev-parse','--short','HEAD')).trim()}
  }
@@ -191,6 +193,52 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  return
  }
  return lockTree(dir,undefined,async()=>{
+ if(['branches11','create11','switch11','review11','commit11','stage11'].includes(action)){
+  if(!managed.has(id))throw Error('交付工作树只允许审阅')
+  const {isBranchNameValid}=require('./out/guard7.cjs')
+  const cmd=(...args)=>git(dir,'-c','core.hooksPath='+ (process.platform==='win32'?'NUL':'/dev/null'),...args)
+  const branch=async()=> (await cmd('rev-parse','--abbrev-ref','HEAD')).trim()
+  const head=async()=> (await cmd('rev-parse','--verify','HEAD')).trim()
+  const snapshot=async()=>({branch:await branch(),oid:await head(),tree:(await cmd('write-tree')).trim()})
+  if(action==='branches11'){
+   const names=(await cmd('for-each-ref','--count=250','--format=%(refname:short)','refs/heads/')).trim().split('\n').filter(isBranchNameValid)
+   return {names,branch:await branch(),oid:await head()}
+  }
+  if(action==='stage11'){
+   if(!eligible(v.file))throw Error('路径不可暂存')
+   checked(dir,v.file)
+   await consent(dir,'暂存此文件的当前磁盘内容：'+v.file)
+   checked(dir,v.file)
+   await cmd('--literal-pathspecs','add','--',v.file)
+   return true
+  }
+  if(action==='review11'||action==='commit11'){
+   const snap=await snapshot()
+   if(!isBranchNameValid(snap.branch))throw Error('请先新建或切换到本地分支')
+   const names=(await cmd('diff','--no-renames','--name-only','-z',snap.oid,snap.tree,'--')).split('\0').filter(Boolean)
+   if(!names.length||!names.every(eligible))throw Error('没有暂存变更，或含不支持的路径')
+   const patch=await cmd('--no-pager','diff','--no-ext-diff','--no-textconv','--no-color',snap.oid,snap.tree,'--')
+   if(!patch.trim()||patch.length>150000||patch.includes('Binary files '))throw Error('请在终端审查大型或二进制变更')
+   const token=hash(JSON.stringify([id,snap,patch]))
+   if(action==='review11')return {token,patch,branch:snap.branch,count:names.length}
+   if(token!==v.token)throw Error('暂存内容或分支已变，请重新审查')
+   const msg=String(v.message||'').trim()
+   if(!msg||msg.length>140||/[\x00-\x1f]/.test(msg))throw Error('请输入单行提交说明')
+   await consent(dir,'在隔离副本 '+snap.branch+' 提交 '+names.length+' 个文件（本地身份 Aincrad，不推送）\n'+msg)
+   if(JSON.stringify(await snapshot())!==JSON.stringify(snap))throw Error('快照已变化')
+   const commit=(await cmd('-c','user.name=Aincrad','-c','user.email=local@aincrad.invalid','commit-tree',snap.tree,'-p',snap.oid,'-m',msg)).trim()
+   await cmd('update-ref','-m','Aincrad local commit','refs/heads/'+snap.branch,commit,snap.oid)
+   return commit
+  }
+  if(typeof v.name!=='string'||!isBranchNameValid(v.name)||v.name.length>128)throw Error('无效分支名')
+  await cmd('check-ref-format','--branch',v.name)
+  const create=action==='create11'
+  await consent(dir,(create?'从当前版本新建分支 ':'切换分支 ')+v.name)
+  if(v.oid!==await head())throw Error('版本已变化，请刷新')
+  if(!create&&(await cmd('status','--porcelain','--untracked-files=normal')).trim())throw Error('请先处理未提交的修改')
+  await cmd('switch','--no-guess','--no-overwrite-ignore',...(create?['-c']:[]),v.name)
+  return true
+ }
  if(action==='diff'){
  const args=['--no-pager','--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color']
  if(v.area==='index')args.push('--cached')

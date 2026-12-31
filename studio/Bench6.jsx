@@ -12,11 +12,39 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  const [split,Split]=useState(false)
  const tools=useRef({}),restarts=useRef({})
  const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
+ const drag=useRef(null)
+ const [branches,Branches]=useState(null),[branch,Branch]=useState(''),[review,Review]=useState(null),[message,Message]=useState(''),[stale,Stale]=useState(false)
+ const publish=()=>localStorage.setItem('lane11:'+w.id,crypto.randomUUID())
+ useEffect(()=>{
+  if(!w)return
+  function changed(e){
+   if(e.key!=='lane11:'+w.id)return
+   Stale(true);Review(null);Branches(null);setStatus(null)
+  }
+  window.addEventListener('storage',changed)
+  return ()=>window.removeEventListener('storage',changed)
+ },[w])
+ function manage(op,extra={}){job(async()=>{
+  if(dirty)throw Error('请先保存编辑器中的改动')
+  if(op==='review11'){Review(await call(op,{id:w.id}));return}
+  if(op!=='branches11'){
+   await call(op,{id:w.id,oid:branches?.oid,...extra})
+   publish();Review(null);Branch('')
+   if(op==='commit11')Message('')
+  }
+  const updated=await call('open',target)
+  if(updated.id!==w.id)throw Error('副本已变更，请重新打开')
+  W(updated)
+  if(op==='switch11'||stale){D(null);T('')}
+  Stale(false)
+  Branches(await call('branches11',{id:w.id}))
+  setStatus(await call('status',{id:w.id,filter:query}))
+ })}
  const [partner,Partner]=useState(null)
  const others=slots.filter(i=>i!==slot)
  const side=split&&slot>=0?(others.includes(partner)?partner:others.find(i=>exits[i]==null)??others[0]):undefined
  useEffect(()=>{call('open',target).then(W).catch(e=>E(e.message))},[])
- useEffect(()=>{if(w)return ()=>{call('dispose',{id:w.id}).catch(()=>{})}},[w])
+ useEffect(()=>{if(w)return ()=>{call('dispose',{id:w.id}).catch(()=>{})}},[w?.id])
  async function add(tool='PowerShell'){
  const i=[0,1,2,3].find(k=>!slots.includes(k))
  if(i===undefined)return
@@ -47,7 +75,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  function safe(){return !dirty||window.confirm('放弃未保存的修改？')}
  async function job(fn){if(busy)return;E('');B(true);try{await fn()}catch(e){E(e.message)}finally{B(false)}}
  function read(file){if(safe())job(async()=>{const d=await call('read',{id:w.id,file});D({...d,file});T(d.text);showFiles(false)})}
- function save(){if(dirty)job(async()=>{const hash=await call('save',{id:w.id,file:doc.file,hash:doc.hash,text});D({...doc,text,hash});if(url&&doc.file.startsWith('frontend/'))Stamp(x=>x+1)})}
+ function save(){if(dirty)job(async()=>{const hash=await call('save',{id:w.id,file:doc.file,hash:doc.hash,text});D({...doc,text,hash});publish();if(url&&doc.file.startsWith('frontend/'))Stamp(x=>x+1)})}
  function action(a,file,area){job(async()=>{Slot(-1)
  O('执行中…');O(await call(a,{id:w.id,file,area}))})}
  const group=React.useMemo(()=>{
@@ -56,9 +84,22 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  return group
  },[w,filter])
  return <div className="wb6" role="dialog" aria-label="开发工作区">
- <header><button className="files16" onClick={()=>showFiles(!filesOpen)} aria-expanded={filesOpen}>文件</button>{switcher}<button aria-expanded={!!status} data-git21="" title={w?.dir} disabled={busy||!w} onClick={()=>status?setStatus(null):refreshGit('')}>Git · {w?.head||'…'}</button>
+ <header><button className="files16" onClick={()=>showFiles(!filesOpen)} aria-expanded={filesOpen}>文件</button>{switcher}{stale&&<button data-sync11="" disabled={busy||dirty} title="其他窗口已更新，保留未保存的编辑" onClick={()=>manage('branches11')}>同步副本</button>}<button aria-expanded={!!status} data-git21="" title={w?.dir} disabled={busy||!w} onClick={()=>status?setStatus(null):refreshGit('')}>Git · {w?.head||'…'}</button>
  {status&&<section data-git-panel="" aria-label="Git 本地变更" className="gitPanel21">
  <div className="row"><strong>本地变更 · {status.count}</strong><div className="grow"/><button disabled={busy} onClick={()=>refreshGit(query,status.filter===query?status.page:0)}>刷新</button><button title={w.dir} data-copy7="" onClick={()=>navigator.clipboard.writeText(w.dir).catch(()=>E('无法复制当前工作树路径'))}>复制路径</button><button onClick={()=>setStatus(null)}>关闭</button></div>
+ {!target.task&&<div className="git11">
+ <div className="row"><button disabled={busy||dirty} data-popup11="" onClick={()=>job(()=>window.desk.call('window16',{project:target.project,lane:target.lane??0}))}>另窗打开</button>
+ <button data-branches11=""  disabled={busy||dirty} onClick={()=>branches?Branches(null):manage('branches11')}>{branches?'收起分支':'本地分支'}</button>
+ <button disabled={busy||dirty||!status.counts.staged} data-review11="" onClick={()=>manage('review11')}>审查暂存 · {status.counts.staged}</button></div>
+ {branches&&<><div className="row"><select aria-label="切换本地分支" disabled={busy||dirty||!!slots.length||!!url} value={branches.branch} onChange={e=>manage('switch11',{name:e.target.value})}>
+ {branches.branch==='HEAD'&&<option value="HEAD" disabled>分离 HEAD</option>}
+ {branches.names.map(n=><option key={n}>{n}</option>)}</select>
+ <input aria-label="新分支名" placeholder="新分支名" value={branch} onChange={e=>Branch(e.target.value)}/><button disabled={busy||dirty||!branch.trim()} onClick={()=>manage('create11',{name:branch.trim()})}>创建</button></div>
+ {!!slots.length&&<small>切换分支前请关闭当前副本的终端</small>}</>}
+ {review&&<><small>{review.branch} · {review.count} 个文件 · 仅提交到此副本</small>
+ <pre tabIndex={0}>{review.patch.split('\n').map((line,i)=><span key={i} className={line.startsWith('+')?'plus':line.startsWith('-')?'minus':''}>{line+'\n'}</span>)}</pre>
+ <div className="row"><input aria-label="提交说明" placeholder="提交说明" value={message} maxLength={140} onChange={e=>Message(e.target.value)}/><button disabled={busy||dirty||!message.trim()} onClick={()=>manage('commit11',{message,token:review.token})}>本地提交</button><button onClick={()=>Review(null)}>取消</button></div></>}
+ </div>}
  {!!status.count&&<div className="row" data-groups8="">{[['all','全部'],['staged','已暂存'],['working','工作区'],['conflict','冲突']].map(([k,label])=><button key={k} disabled={busy} data-group8={k} style={k==='all'?undefined:{'--portion':(100*status.counts[k]/Math.max(1,status.count))+'%'}} aria-pressed={status.group===k} className={status.group===k?'tint':''} onClick={()=>refreshGit(query,0,k)}>{label} {status.counts[k]}</button>)}</div>}
  {!!status.count&&!status.matched&&<small>当前筛选没有变更</small>}
  {status.matched>60&&<div className="row" data-pages6=""><button disabled={busy||!status.page} onClick={()=>refreshGit(status.filter,status.page-1)}>上一页</button><small>{status.page*60+1}–{status.page*60+status.items.length} / {status.matched}</small><button disabled={busy||(status.page+1)*60>=status.matched} onClick={()=>refreshGit(status.filter,status.page+1)}>下一页</button></div>}
@@ -66,7 +107,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  {!!status.count&&<form className="row gitFind5" onSubmit={e=>{e.preventDefault();refreshGit()}}><input className="grow" aria-label="筛选变更路径" placeholder="按路径筛选全部变更" value={query} maxLength={128} onChange={e=>Query(e.target.value)}/><button disabled={busy}>筛选</button>{(query||status.filter)&&<button type="button" disabled={busy} onClick={()=>refreshGit('')}>清除</button>}</form>}
  {status.filter&&<small data-matched5="">匹配 {status.matched} 项</small>}
  {!status.count&&<p>工作树干净</p>}
- {status.items.map(row=><div className="gitFile21" key={row.file}><code data-kind10={row.conflict?'conflict':row.code==='??'?'new':row.code[0]===' '?'working':row.code[1]===' '?'staged':'mixed'} title={row.code}>{row.conflict?'冲突':row.code==='??'?'未跟踪':row.code[0]===' '?'未暂存':row.code[1]===' '?'已暂存':'两处修改'}</code><span title={row.file}>{row.file}</span>{w.files.includes(row.file)&&!row.code.includes('D')&&<button disabled={busy} data-open-change={row.file} onClick={()=>{setStatus(null);read(row.file)}}>打开</button>}{row.allowed&&row.code!=='??'&&<button disabled={busy} data-diff-file={row.file} onClick={()=>{setStatus(null);action('diff',row.file)}}>差异</button>}{row.allowed&&!row.conflict&&row.code!=='??'&&row.code[0]!==' '&&row.code[1]!==' '&&<><button disabled={busy} data-index21="" onClick={()=>{setStatus(null);action('diff',row.file,'index')}}>暂存区</button><button disabled={busy} data-working21="" onClick={()=>{setStatus(null);action('diff',row.file,'worktree')}}>工作区</button></>}</div>)}
+ {status.items.map(row=><div className="gitFile21" key={row.file}><code data-kind10={row.conflict?'conflict':row.code==='??'?'new':row.code[0]===' '?'working':row.code[1]===' '?'staged':'mixed'} title={row.code}>{row.conflict?'冲突':row.code==='??'?'未跟踪':row.code[0]===' '?'未暂存':row.code[1]===' '?'已暂存':'两处修改'}</code><span title={row.file}>{row.file}</span>{w.files.includes(row.file)&&!row.code.includes('D')&&<button disabled={busy} data-open-change={row.file} onClick={()=>{setStatus(null);read(row.file)}}>打开</button>}{!target.task&&row.allowed&&!row.conflict&&row.code[1]!==' '&&!row.code.includes('D')&&<button disabled={busy||dirty} onClick={()=>manage('stage11',{file:row.file})}>暂存</button>}{row.allowed&&row.code!=='??'&&<button disabled={busy} data-diff-file={row.file} onClick={()=>{setStatus(null);action('diff',row.file)}}>差异</button>}{row.allowed&&!row.conflict&&row.code!=='??'&&row.code[0]!==' '&&row.code[1]!==' '&&<><button disabled={busy} data-index21="" onClick={()=>{setStatus(null);action('diff',row.file,'index')}}>暂存区</button><button disabled={busy} data-working21="" onClick={()=>{setStatus(null);action('diff',row.file,'worktree')}}>工作区</button></>}</div>)}
  </section>}<div className="grow"/>
   {w&&<><button className={show?'tint':''} data-live10="" disabled={loading} onClick={preview}><Globe/>{loading?'正在启动…':show?'隐藏预览':url?'查看预览':'实时预览'}</button><button disabled={busy||!!url||loading} onClick={()=>action('install')}>安装依赖</button><button disabled={busy||!!url} onClick={()=>action('test')}><FlaskConical/>测试</button><button onClick={()=>action('diff')}><GitCompare/>差异</button></>}
  <button data-min11="" onClick={minimize}><PanelBottom/>收起</button><button onClick={()=>{if(safe())close()}}>关闭</button></header>
@@ -80,7 +121,13 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
   <div className="pair11" style={{gridTemplateColumns:show?sizes[1]+'% 6px minmax(0,1fr)':'1fr'}}>{show&&<Seam kind="grip11" axis="x" ratio={sizes[1]/100} reset={0.48} reverse={false} set={v=>resize(1,v)}/>}{url&&<div className="live10"  hidden={!show}><header><small className="grow">{url}</small><button onClick={()=>Stamp(x=>x+1)}>刷新</button><button onClick={()=>call('previewStop',{id:w.id}).then(()=>{Url('');Show(false)}).catch(e=>E(e.message))}>停止服务</button></header><iframe key={stamp} title="实时预览" sandbox="allow-scripts allow-forms allow-same-origin" referrerPolicy="no-referrer" src={url}/></div>}
  <div className="edit6" ><pre ref={ref}>{text.split('\n').map((_,i)=>i+1).join('\n')}</pre><textarea disabled={!doc} aria-label="源码编辑器" wrap="off" spellCheck={false} value={text} onScroll={e=>ref.current.scrollTop=e.target.scrollTop} onChange={e=>T(e.target.value)} onKeyDown={e=>{e.stopPropagation();if(e.ctrlKey&&e.key==='s'){e.preventDefault();save()}}}/></div>
  </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10">{assistant&&<button data-agent12="" className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Asuna</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
- {slots.map(i=><button key={i} title={w.dir} data-slot={i} className={slot===i?'tint':''} aria-pressed={slot===i} data-peer10={side===i?'yes':undefined} onClick={()=>{
+ {slots.map(i=><button key={i} title={w.dir} data-slot={i} draggable onDragStart={e=>{drag.current=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i+1))}} onDragEnd={()=>{drag.current=null}} onDragOver={e=>{if(drag.current!=null)e.preventDefault()}} onDrop={e=>{
+ e.preventDefault()
+ const from=drag.current;drag.current=null
+ if(from===i||!slots.includes(from))return
+ const next=slots.filter(x=>x!==from)
+ next.splice(slots.indexOf(i),0,from);Slots(next)
+ }} className={slot===i?'tint':''} aria-pressed={slot===i} data-peer10={side===i?'yes':undefined} onClick={()=>{
  if(side===i)Partner(slot)
  Slot(i)
  }} onAuxClick={event=>{if(event.button===1&&exits[i]!=null&&!busy)job(()=>stop(i))}}>{tools.current[i]==='PowerShell'?'终端':tools.current[i]} {i+1}{exits[i]!=null&&(" · 退出 "+exits[i])}</button>)}

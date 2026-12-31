@@ -560,3 +560,9 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 [data-group8=working],[data-kind10=working]{--tone:#d59235}
 [data-group8]:not([data-group8=all])::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--portion);background:var(--tone);border-radius:1px}
 .gitFile21 [data-kind10]{border-left:3px solid var(--tone,#8977da);padding-left:6px}
+
+.git11{border-block:1px solid var(--line);padding:6px 0;margin:6px 0}
+.git11 input,.git11 select{min-width:0;flex:1}
+.git11 pre{max-height:24vh;overflow:auto;font:12px/1.55 Consolas,monospace;user-select:text}
+.git11 .plus{background:#37ae7626}.git11 .minus{background:#e8697524}
+.tabs10 [draggable=true]{cursor:grab}.wb6 .gitPanel21{width:min(475px,90%);max-height:70vh}

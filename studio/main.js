@@ -433,6 +433,10 @@ async function handle(op,v,internal=false,owner=win){
  if(op==='window16'){
   if(windows.size>=6)throw Error('最多打开六个窗口')
   const w=await createStudio()
+  if(typeof v?.project==='string'&&v.project.length<=160&&Number.isInteger(v.lane)&&v.lane>=0&&v.lane<=2){
+   const target={project:v.project,lane:v.lane}
+   await w.webContents.executeJavaScript("window.dispatchEvent(new CustomEvent('bench6',{detail:"+JSON.stringify(target)+"}))")
+  }
   if(!test)w.show()
   return w.id
  }
