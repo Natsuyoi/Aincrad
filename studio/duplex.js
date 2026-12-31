@@ -6,7 +6,8 @@ import {rewrite} from './wordsB1'
 export function duplex({phase,note,heard,end,terms=[]}){
  let lastMeter=0,dead=false,stream,ctx,node,input,output,revision=0,chain=Promise.resolve(),watch,clock,last=performance.now()
  const prefs14=()=>{try{return JSON.parse(localStorage.getItem('asuna.care14')||'{}')}catch{return {}}}
- const speed14=()=>({温柔:.96,明快:1.05,专注:1.02})[prefs14().style]||1
+ let tone15=null
+ const speed14=()=>({温柔:.96,明快:1.05,专注:1.02})[tone15||prefs14().style]||1
  let rate14=1
  let tail=null,waiting=false,part=false
  let generating=false,paused=null,offset=0,began=0,cut=false
@@ -83,7 +84,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  finally{generating=false}
  if(!current(id))return
  if(next){turns++;return respond(id,null,next)}
- note(r.text);turns++
+ tone15=r.tone15;note(r.text);turns++
  if(!r.audio?.[0]?.length){end('语音合成不可用，已停止收音');return}
  const buf=await ctx.decodeAudioData(new Uint8Array(r.audio[0]).buffer)
  if(!current(id))return
