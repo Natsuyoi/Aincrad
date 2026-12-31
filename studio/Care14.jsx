@@ -1,3 +1,4 @@
+import {bridge28} from './companion15.cjs'
 import React,{useState,useEffect} from 'react'
 import {greeting} from './companion15.cjs'
 const key='asuna.care14'
@@ -17,7 +18,7 @@ export function useCare14(){
   const tick=setInterval(()=>clock(Date.now()),15000)
   return ()=>{clearInterval(tick);window.removeEventListener('storage',sync)}
  },[])
- function change(p){const next={...settings14(),...p};localStorage.setItem(key,JSON.stringify(next));set(next);clock(Date.now())}
+ function change(p){const next={...settings14(),...p};localStorage.setItem(key,JSON.stringify(next));bridge28(localStorage).read();set(next);clock(Date.now())}
  return {c,change,muted:quiet14(c,new Date(time))}
 }
 export function Care14({state,resting,running,done,floating=true,onDraft}){
@@ -56,7 +57,11 @@ export function Care14({state,resting,running,done,floating=true,onDraft}){
    if(count>=([1,2,4].includes(c.limit16)?c.limit16:4)||!Number.isInteger(count)||count<0)return
    acknowledged.current=false;since=now;expires=now+90000
    localStorage.setItem('care15.day',day);localStorage.setItem(key,String(count+1))
-   localStorage.setItem('care14.last',String(now));set(greeting(running,done,new Date(now).getHours(),count,c.mode16,Number(localStorage.getItem(strikes))>0))
+   localStorage.setItem('care14.last',String(now));const cue=bridge28(localStorage).read()
+   const gentle=!running&&!done&&c.mode16==='均衡'&&!Number(localStorage.getItem(strikes))
+   set(gentle&&cue==='倾听'?['我在呢。想接着说，还是静一会儿？','先听我说，不用给建议。']:
+    gentle&&cue==='温柔'?['想歇一下吗？不急着回复。','陪我安静地聊一会儿。']:
+    greeting(running,done,new Date(now).getHours(),count,c.mode16,Number(localStorage.getItem(strikes))>0))
   },15000)
   return ()=>{document.removeEventListener('visibilitychange',dismiss);clearInterval(check)}
  },[resting,running,done,muted,c.pace,c.mode16,c.limit16,floating])
@@ -67,6 +72,7 @@ export function Care14({state,resting,running,done,floating=true,onDraft}){
  <button type="button" onClick={()=>{acknowledged.current=true;set(false);localStorage.setItem('care17.ignored','0');change({until:Date.now()+3600000})}}>一小时后再说</button></div>}
  <details><summary>陪伴设置 · {muted?'免打扰':c.style}</summary>
  <label>本机表达<select value={c.style} onChange={e=>change({style:e.target.value})}>{['自然','随语境','温柔','明快','专注'].map(x=><option key={x}>{x}</option>)}</select></label>
+ {c.style==='随语境'&&<label title="仅保留表达方式 30 分钟，不保存对话原文"><input type="checkbox" checked={!!c.continuity28} onChange={e=>change({continuity28:e.target.checked})}/>跨会话延续语气 · 30 分钟</label>}
  <label><input type="checkbox" checked={c.memory} onChange={e=>change({memory:e.target.checked})}/>本机对话参考 Asuna 记忆</label>
  <small>仅按话题检索，不自动写入。说“不要参考记忆”可跳过本轮检索。</small>
  {floating&&<><label>主动问候<select value={c.pace} onChange={e=>change({pace:Number(e.target.value)})}>{[0,15,30,60,120].map(n=><option key={n} value={n}>{n?n+' 分钟':'关闭'}</option>)}</select></label>

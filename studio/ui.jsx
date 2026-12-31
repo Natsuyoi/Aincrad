@@ -252,7 +252,15 @@ function Progress8({row,canEdit=false,draft}){
  }
  const nodes=new Map(view.map(item=>[item.id,item]))
  const selected=scope24?.row===row.id&&nodes.get(scope24.id)
- const related=selected&&new Set([selected.id,...selected.needs,...downstream.get(selected.id)])
+ function reach28(id,next){
+  const found=new Set([id]),todo=[id]
+  while(todo.length)for(const child of next(todo.pop())||[])if(!found.has(child)){found.add(child);todo.push(child)}
+  found.delete(id)
+  return found
+ }
+ const upstream=selected&&reach28(selected.id,id=>nodes.get(id)?.needs)
+ const after28=selected&&reach28(selected.id,id=>downstream.get(id))
+ const related=selected&&new Set([selected.id,...upstream,...after28])
  const attention=view.filter(j=>j.state==='失败'||j.blocked.some(id=>!downstream.has(id)))
  function reveal22(id){
   filter22(false);scopeTo24(null)
@@ -273,10 +281,10 @@ function Progress8({row,canEdit=false,draft}){
  {canEdit&&<small className="edge25">拖动前置任务到未派发任务，或选中后指定后续任务</small>}
  {canEdit&&selected&&<select aria-label="添加后续任务" value="" onChange={ev=>edit25(selected.id,ev.target.value)}>
  <option value="" disabled>添加后续任务…</option>
- {view.filter(t=>t.id!==selected.id&&!t.needs.includes(selected.id)&&!['开发中','已保存'].includes(t.state)).map(t=><option key={t.id} value={t.id}>{t.id}</option>)}</select>}
+ {view.filter(t=>t.id!==selected.id&&!upstream.has(t.id)&&!t.needs.includes(selected.id)&&!['开发中','已保存'].includes(t.state)).map(t=><option key={t.id} value={t.id}>{t.id}</option>)}</select>}
  {canEdit&&view.flatMap(t=>(t.manual25||[]).map(src=><button key={src+':'+t.id} type="button" onClick={()=>edit25(src,t.id,true)}>撤销 {src} → {t.id}</button>))}
  {edgeMsg25&&<small role="status">{edgeMsg25}</small>}
- {selected&&<><button type="button" onClick={()=>reveal22(selected.id)}>定位 {selected.id}</button><button type="button" onClick={()=>scopeTo24(null)}>退出关联视图</button></>}
+ {selected&&<><small role="status">上游 {upstream.size} · 影响 {after28.size} 项</small><button type="button" onClick={()=>reveal22(selected.id)}>定位 {selected.id}</button><button type="button" onClick={()=>scopeTo24(null)}>退出关联视图</button></>}
  {count>0&&count<view.length&&<button type="button" aria-pressed={pending22} onClick={()=>{scopeTo24(null);filter22(!pending22)}}>{pending22?'显示全部':'仅未完成'}</button>}
  </nav>
  {view.filter(j=>related?related.has(j.id):!pending22||count===view.length||j.state!=='已保存').map(j=>{

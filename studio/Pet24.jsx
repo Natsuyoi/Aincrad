@@ -1,3 +1,4 @@
+import {bridge28} from './companion15.cjs'
 import {usePortrait} from './Assistant'
 function LiveSignal(){
  const ref=React.useRef()
@@ -17,7 +18,7 @@ export function Pet24({floating=false}){
  const [text,input]=useState(''),[busy,lock]=useState(false)
  async function send(e){
  e.preventDefault();if(busy||!text.trim())return
- lock(true);try{set((await window.desk.call('localChat',{text,memory14:companion.c.memory,style14:companion.c.style})).text);input('')}catch{set('请检查 Ollama 和本机模型名称。')}finally{lock(false)}
+ lock(true);try{const answer=await window.desk.call('localChat',{text,memory14:companion.c.memory,style14:companion.c.style,prior28:bridge28(localStorage).read()});bridge28(localStorage).save(text,answer.tone15);set(answer.text);input('')}catch{set('请检查 Ollama 和本机模型名称。')}finally{lock(false)}
  }
  if(!floating)return <><Conversation/><Care14 state={companion} floating={false}/></>
  return <form onSubmit={send} style={{padding:20,display:'grid',gap:16}}>

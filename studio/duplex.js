@@ -1,3 +1,4 @@
+import {bridge28} from './companion15.cjs'
 import {measureDictationAudioChunk} from '../src/shared/speech/dictation/dictation-audio-meter'
 import {watchDictationSilence} from '../src/shared/speech/dictation/dictation-silence-stop'
 import {rewrite} from './wordsB1'
@@ -76,7 +77,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  let r
  let next=''
  try{
-  r=await desk.call('localChat',{text,memory14:prefs14().memory,style14:prefs14().style,voice:true,loop:true,duplex:true,interrupted})
+  r=await desk.call('localChat',{text,memory14:prefs14().memory,style14:prefs14().style,prior28:bridge28(localStorage).read(),voice:true,loop:true,duplex:true,interrupted})
   // The Windows worker is now free. Decode before starting stale audio.
   while(current(id)&&(queued.length||frames.length)){
    if(frames.length){await new Promise(resolve=>{finishCapture=resolve});continue}
@@ -90,7 +91,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  finally{generating=false}
  if(!current(id))return
  if(next){turns++;return respond(id,null,next)}
- tone15=r.tone15;note(r.text);turns++
+ bridge28(localStorage).save(text,r.tone15);tone15=r.tone15;note(r.text);turns++
  if(!r.audio?.[0]?.length){end('语音合成不可用，已停止收音');return}
  const buf=await ctx.decodeAudioData(new Uint8Array(r.audio[0]).buffer)
  if(!current(id))return

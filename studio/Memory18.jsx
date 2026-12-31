@@ -5,16 +5,18 @@ export function Memory18({s,names,member,S,note,U,project,confirmOp,ask}){
  const [library,L]=useState(false),[pid,D]=useState(project||s.projects[0]?.id||'')
  const [query,Q]=useState(''),[draft,T]=useState(''),[busy,B]=useState(false),[message,M]=useState('')
  const [data,A]=useState({rows:[],count:0}),[page,G]=useState(0)
+ const [kind28,Kind28]=useState('all')
  const [edit,Edit]=useState(null)
  const [undo27,Undo27]=useState(null)
- useEffect(()=>{Edit(null);Undo27(null)},[member,library])
+ useEffect(()=>{Edit(null);Undo27(null);Kind28("all")},[member,library])
  useEffect(()=>{
   if(!undo27)return
   const timer=setTimeout(()=>Undo27(null),60000)
   return ()=>clearTimeout(timer)
  },[undo27])
  const auto=!s.disabled18?.includes(member)
- const rows=library?data.rows:s.notes.filter(n=>n.member===member&&n.body.toLowerCase().includes(query.trim().toLowerCase()))
+ const rows=library?data.rows:s.notes.filter(n=>n.member===member&&
+  (kind28==='all'||(kind28==='pinned'?n.pin:n.kind==='已纠正'))&&n.body.toLowerCase().includes(query.trim().toLowerCase()))
  useEffect(()=>{
   if(!library||!pid)return
   let live=true
@@ -56,6 +58,7 @@ export function Memory18({s,names,member,S,note,U,project,confirmOp,ask}){
  {message&&<small role="status">{message}</small>}
  {!library&&!edit&&undo27?.member===member&&undo27&&<button disabled={busy} onClick={()=>act('correct',undo27)}>恢复纠正前的原文</button>}
  <label className="query18"><Search/><input data-query18="" placeholder={library?'检索文档和约定':'搜索个人记忆'} value={query} onChange={e=>{Q(e.target.value);G(0)}}/></label>
+ {!library&&<div className="row"><select aria-label="记忆分类" disabled={busy||!!edit} value={kind28} onChange={e=>Kind28(e.target.value)}><option value="all">全部记忆</option><option value="pinned">仅置顶</option><option value="fixed">已纠正</option></select><small>{rows.length} 条</small></div>}
  {!rows.length&&<small>{query?'没有匹配的内容':library?'暂无项目知识':'暂无记忆'}</small>}
  {rows.map(n=><section key={n.id} data-result18="">
  <div className="row"><small className="grow">{library?n.source+(n.commit18?' · '+n.commit18.slice(0,7):''):n.kind==='已纠正'?'手动 · 已纠正':n.kind?'自动 · '+n.kind:'手动'}</small>

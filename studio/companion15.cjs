@@ -63,4 +63,33 @@ function greeting(running,done,hour,index,mode='均衡',missed=false){
  [['歇一会儿，还是聊聊手头的事？','陪我梳理一下接下来的安排。'],['有什么想一起想想的吗？','我想和你聊聊最近的进展。']]
  return options[index%options.length]
 }
-module.exports={followUp17,tone,recall,greeting,mayRecall,selectNotes}
+// Carry only a short-lived delivery preference, never the transcript.
+function bridge28(store,now=Date.now()){
+ const key='care28.cue'
+ const clear=()=>store.removeItem(key)
+ const enabled=()=>{
+  const p=JSON.parse(store.getItem('asuna.care14')||'{}')
+  return p.continuity28===true&&p.style==='随语境'
+ }
+ function read(){
+  try{
+   const cue=JSON.parse(store.getItem(key)||'null')
+   if(enabled()&&cue&&Number.isFinite(cue.at)&&now>=cue.at&&now-cue.at<1800000&&['温柔','倾听','明快'].includes(cue.tone))return cue.tone
+   clear()
+  }catch{}
+  return ''
+ }
+ function save(text,style){
+  try{
+   if(!enabled()||!mayRecall(text)||/换个话题|别再提|不聊了|不用安慰|好多了|到这里吧/.test(text))return clear()
+   if(['温柔','倾听','明快'].includes(style))store.setItem(key,JSON.stringify({tone:style,at:now}))
+   else clear()
+  }catch{}
+ }
+ return {read,save}
+}
+function continuity28(text,prior){
+ if(!mayRecall(text)||!/^(嗯嗯?|再陪我一下|接着聊|我回来了|接着说|继续聊|刚才说到哪了)[。？?！!]*$/.test(text.trim()))return null
+ return ['温柔','倾听','明快'].includes(prior)?prior:null
+}
+module.exports={bridge28,continuity28,followUp17,tone,recall,greeting,mayRecall,selectNotes}
