@@ -572,3 +572,10 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .history13 code{border-left:2px solid #9680dc;padding-left:7px;color:inherit}
 .gitFile21 [data-conflict13]{color:#c4772e}
 .tabs10:has([draggable=true]:active){outline:1px solid #9880dc}
+
+.care14{min-width:0;font-size:12px;line-height:1.5}
+.care14 summary{cursor:pointer;color:inherit;padding:5px 0}
+.care14 details[open]{max-height:220px;overflow:auto;padding:8px;border:1px solid #9081be38;border-radius:12px}
+.care14 label{display:flex;align-items:center;gap:6px;margin:7px 0}
+.care14 input,.care14 select{width:auto;min-width:0;max-width:100%}
+.care14 small{display:block;opacity:.75}

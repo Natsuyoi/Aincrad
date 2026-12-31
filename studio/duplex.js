@@ -5,6 +5,9 @@ import {rewrite} from './wordsB1'
 // A single continuous, echo-cancelled capture feeds both segmentation and interruption.
 export function duplex({phase,note,heard,end,terms=[]}){
  let lastMeter=0,dead=false,stream,ctx,node,input,output,revision=0,chain=Promise.resolve(),watch,clock,last=performance.now()
+ const prefs14=()=>{try{return JSON.parse(localStorage.getItem('asuna.care14')||'{}')}catch{return {}}}
+ const speed14=()=>({温柔:.96,明快:1.05,专注:1.02})[prefs14().style]||1
+ let rate14=1
  let tail=null,waiting=false,part=false
  let generating=false,paused=null,offset=0,began=0,cut=false
  let preroll=[],frames=[],loud=0,quiet=0,floor=.0006,turns=0,fixture=false,probe=false,second=false
@@ -27,7 +30,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  revision++
  unschedule()
  if(output){
- paused=output.buffer;offset+=Math.max(0,ctx.currentTime-began);output.onended=null;output.stop();output.disconnect();output=null;cut=true
+ paused=output.buffer;offset+=Math.max(0,ctx.currentTime-began)*rate14;output.onended=null;output.stop();output.disconnect();output=null;cut=true
  }else if(!paused&&!waiting)desk.call('barge').catch(lost)
  phase('mic')
  }
@@ -66,7 +69,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  let r
  let next=''
  try{
-  r=await desk.call('localChat',{text,voice:true,loop:true,duplex:true,interrupted})
+  r=await desk.call('localChat',{text,memory14:prefs14().memory,style14:prefs14().style,voice:true,loop:true,duplex:true,interrupted})
   // The Windows worker is now free. Decode before starting stale audio.
   while(current(id)&&(queued.length||frames.length)){
    if(frames.length){await new Promise(resolve=>{finishCapture=resolve});continue}
@@ -93,15 +96,18 @@ export function duplex({phase,note,heard,end,terms=[]}){
  paused=null;began=scheduled?.start??ctx.currentTime
  const player=scheduled?.player??ctx.createBufferSource()
  output=player
+ if(!part&&!offset)rate14=speed14()
+ if(player.playbackRate)player.playbackRate.value=rate14
  if(!scheduled){player.buffer=buf;player.connect(ctx.destination)}
  // Schedule the decoded successor on the same audio clock instead of waiting
  // for a renderer event between consecutive packets.
  const pending=tail
  if(pending)pending.then(next=>{
   if(!next||next.done||dead||tail!==pending||output!==player||ahead)return
-  const start=began+buf.duration-offset
+  const start=began+(buf.duration-offset)/rate14
   if(start<=ctx.currentTime)return
   const source=ctx.createBufferSource()
+  if(source.playbackRate)source.playbackRate.value=rate14
   source.buffer=next;source.connect(ctx.destination)
   source.start(start);ahead={player:source,start}
  }).catch(lost)

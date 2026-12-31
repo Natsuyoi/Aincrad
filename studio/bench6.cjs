@@ -112,13 +112,22 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  const slot=v.slot??0
  if(!Number.isInteger(slot)||slot<0||slot>3)throw Error('终端编号无效')
  const key=id+':'+slot
+ if(action==='scroll14'){
+  const t=shells.get(key)
+  if(!t||!v.ticket||t.ticket!==v.ticket||typeof v.lines!=='string')return false
+  const snapshot={text:v.lines.slice(-65536).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g,'')}
+  t.history14=snapshot
+  setTimeout(()=>{if(t.history14===snapshot)delete t.history14},30000).unref()
+  return true
+ }
  if(action==='take13'){
   const entry=tickets13.get(v.token)
   if(!entry||entry.id!==id||entry.shells===shells||entry.shells.get(entry.key)!==entry.t||entry.t.exited||entry.t.closing)throw Error('仅可移动同一工作树的运行中终端')
   if(stopping||win.isDestroyed()||shells.has(key)||retiring.has(key))throw Error('目标终端位置已占用')
   tickets13.delete(v.token);entry.shells.delete(entry.key)
   shells.set(key,entry.t)
-  return offer13(shells,key,id,entry.t)
+  const history=entry.t.history14?.text||'';delete entry.t.history14
+  return {...offer13(shells,key,id,entry.t),history}
  }
  if(action==='dispose'){stopView(id);await Promise.all([0,1,2,3].map(i=>end(id+':'+i)));return}
  if(action==='previewStop'){stopView(id);return}

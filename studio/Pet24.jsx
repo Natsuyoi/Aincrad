@@ -9,25 +9,27 @@ function LiveSignal(){
 }
 import {duplex} from './duplex'
 import React,{useState} from 'react'
+import {Care14,useCare14,settings14,quiet14} from './Care14'
 export function Pet24({floating=false}){
+ const companion=useCare14()
  const portrait=usePortrait()
  const [answer,set]=useState('连接本机 Ollama 后即可开始对话。')
  const [text,input]=useState(''),[busy,lock]=useState(false)
  async function send(e){
  e.preventDefault();if(busy||!text.trim())return
- lock(true);try{set((await window.desk.call('localChat',{text})).text);input('')}catch{set('请检查 Ollama 和本机模型名称。')}finally{lock(false)}
+ lock(true);try{set((await window.desk.call('localChat',{text,memory14:companion.c.memory,style14:companion.c.style})).text);input('')}catch{set('请检查 Ollama 和本机模型名称。')}finally{lock(false)}
  }
- if(!floating)return <Conversation/>
+ if(!floating)return <><Conversation/><Care14 state={companion} floating={false}/></>
  return <form onSubmit={send} style={{padding:20,display:'grid',gap:16}}>
  <header style={{WebkitAppRegion:'drag'}}>Asuna · 本机助手</header>
  <img width="60" alt="" src={portrait||'avatars/a.svg'}/>
  <div style={{maxHeight:155,overflow:'auto'}}>{answer}</div>
- <Conversation resting={!busy&&!text}/><input placeholder="发送给本机模型" value={text} onChange={e=>input(e.target.value)}/>
+ <Conversation resting={!busy&&!text&&!companion.muted} companion={companion} draft={input}/><input placeholder="发送给本机模型" value={text} onChange={e=>input(e.target.value)}/>
  <div className="row"><button disabled={busy}>{busy?'等待回复':'发送'}</button>
  <button type="button" onClick={()=>window.desk.call('petHome')}>工作台</button>
  <button type="button" onClick={()=>window.close()}>关闭</button></div></form>
 }
-function Conversation({resting=false}){
+function Conversation({resting=false,companion,draft}){
  const [phase,show]=useState(''),[note,say]=useState(''),[invite,ask]=useState(false)
  const [care,setCare]=useState(()=>localStorage.getItem('pet.care12')==='1')
  const [due,remind]=useState(false)
@@ -62,5 +64,5 @@ function Conversation({resting=false}){
  <label><input type="checkbox" checked={care} onChange={e=>{setCare(e.target.checked);remind(false);localStorage.setItem('pet.care12',e.target.checked?'1':'0')}}/>休息提醒 · 45 分钟</label>
  {care&&due&&<button type="button" onClick={()=>remind(false)}>休息一下吧 · 知道了</button>}
  </div>}
- <small role="status">{note}</small></div>
+ {companion&&<Care14 state={companion} resting={resting&&!phase&&!invite&&!due} onDraft={draft}/>}<small role="status">{note}</small></div>
 }

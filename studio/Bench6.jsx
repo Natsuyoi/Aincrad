@@ -12,7 +12,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  const [split,Split]=useState(false)
  const tools=useRef({}),restarts=useRef({})
  const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
- const drag=useRef(null),tickets=useRef({})
+ const drag=useRef(null),tickets=useRef({}),captures=useRef({}),history14=useRef({})
  const [history,History]=useState(null)
  const [merge,Merge]=useState(null)
  const hunk=merge&&doc?.file===merge.file&&/^<<<<<<<[^\n]*\n([\s\S]*?)(?:^\|{7}[^\n]*\n[\s\S]*?)?^=======\r?\n([\s\S]*?)^>>>>>>>[^\n]*(?:\n|$)/m.exec(text)
@@ -35,7 +35,7 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
    const i=[0,1,2,3].find(n=>!slots.includes(n))
    if(i==null)throw Error('请先腾出一个终端位置')
    const next=await call('take13',{id:w.id,slot:i,token})
-   tools.current[i]=next.tool;tickets.current[i]=next.token
+   history14.current[i]=next.history;tools.current[i]=next.tool;tickets.current[i]=next.token
    Exits(prev=>({...prev,[i]:undefined}));Slots(prev=>[...prev,i]);Slot(i)
   })
  }
@@ -78,14 +78,26 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
     const saved=await call('read',{id:next.id,file}).catch(()=>null)
     if(alive&&saved){D({...saved,file});T(saved.text)}
    }
-   if(alive)W(next)
+   if(alive){
+    try{
+     const state=JSON.parse(localStorage.getItem(scope+'pane14:'+next.id))
+     if(!target.task&&state){
+      if(Array.isArray(state.sizes)&&state.sizes.length===3&&state.sizes.every((n,i)=>Number.isInteger(n)&&n>=[14,22,14][i]&&n<=[38,78,65][i]))Sizes(state.sizes)
+      showFiles(!!state.filesOpen)
+      if(state.agent&&assistant)Slot(-2)
+      if(typeof state.filter==='string')F(state.filter.slice(0,160))
+      if(Array.isArray(state.order))Plan(state)
+     }
+    }catch{}
+    W(next)
+   }
   }).catch(e=>{if(alive)E(e.message)})
   return ()=>{alive=false}
  },[])
  useEffect(()=>{if(w&&doc&&!target.task)localStorage.setItem(scope+'file13:'+w.id,doc.file)},[doc?.file,w?.id])
  useEffect(()=>{if(w)return ()=>{call('dispose',{id:w.id}).catch(()=>{})}},[w?.id])
  async function add(tool='PowerShell'){
- const i=[0,1,2,3].find(k=>!slots.includes(k))
+ Plan(null);const i=[0,1,2,3].find(k=>!slots.includes(k))
  if(i===undefined)return
  tickets.current[i]=(await call('start',{id:w.id,slot:i,tool})).token
  Exits(prev=>({...prev,[i]:undefined}));tools.current[i]=tool
@@ -103,7 +115,25 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  }
  const [sizes,Sizes]=useState(()=>JSON.parse(localStorage[scope+'split11']||'[21,48,28]'))
  function resize(i,f){const next=[...sizes];next[i]=Math.max([14,22,14][i],Math.min([38,78,65][i],Math.round(f*100)));Sizes(next);localStorage[scope+'split11']=JSON.stringify(next)}
- const [filesOpen,showFiles]=useState(false)
+ const [filesOpen,showFiles]=useState(false),[plan,Plan]=useState(null)
+ useEffect(()=>{
+  if(!w||target.task)return
+  const saved={sizes,filesOpen,filter,agent:slot===-2,order:slots.map(i=>tools.current[i]),active:slots.indexOf(slot),pair:slots.indexOf(partner)}
+  if(!slots.length&&plan)Object.assign(saved,{order:plan.order,active:plan.active,pair:plan.pair})
+  localStorage.setItem(scope+'pane14:'+w.id,JSON.stringify(saved))
+ },[w?.id,sizes,filesOpen,filter,slots,slot,partner,plan])
+ async function rebuild14(){
+  const saved=plan
+  Plan(null)
+  for(const [i,tool] of saved.order.slice(0,4).entries()){
+   if(!['PowerShell','Codex','DeepSeek Harness','DSH · Ollama',...models.filter(m=>m.startsWith('API · '))].includes(tool))throw Error('请重新选择可用的终端工具')
+   const result=await call('start',{id:w.id,slot:i,tool})
+   tickets.current[i]=result.token;tools.current[i]=tool
+   Slots(prev=>[...prev,i]);Slot(i)
+   if(saved.pair===i)Partner(i)
+  }
+  if(Number.isInteger(saved.active)&&tickets.current[saved.active])Slot(saved.active)
+ }
  const dirty=doc&&doc.text!==text
  useEffect(()=>{
   if(!dirty)return
@@ -171,8 +201,8 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  <button data-save11="" disabled={!dirty||busy} onClick={save}>保存</button></header>
   <div className="pair11" style={{gridTemplateColumns:show?sizes[1]+'% 6px minmax(0,1fr)':'1fr'}}>{show&&<Seam kind="grip11" axis="x" ratio={sizes[1]/100} reset={0.48} reverse={false} set={v=>resize(1,v)}/>}{url&&<div className="live10"  hidden={!show}><header><small className="grow">{url}</small><button onClick={()=>Stamp(x=>x+1)}>刷新</button><button onClick={()=>call('previewStop',{id:w.id}).then(()=>{Url('');Show(false)}).catch(e=>E(e.message))}>停止服务</button></header><iframe key={stamp} title="实时预览" sandbox="allow-scripts allow-forms allow-same-origin" referrerPolicy="no-referrer" src={url}/></div>}
  <div className="edit6" ><pre ref={ref}>{text.split('\n').map((_,i)=>i+1).join('\n')}</pre><textarea disabled={!doc} aria-label="源码编辑器" wrap="off" spellCheck={false} value={text} onScroll={e=>ref.current.scrollTop=e.target.scrollTop} onChange={e=>T(e.target.value)} onKeyDown={e=>{e.stopPropagation();if(e.ctrlKey&&e.key==='s'){e.preventDefault();save()}}}/></div>
- </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10" title="可从同一工作树的其他窗口拖入运行中的终端" onDragOver={ev=>{if(ev.dataTransfer.types.includes('application/x-aincrad-terminal'))ev.preventDefault()}} onDrop={drop13}>{assistant&&<button data-agent12="" className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Asuna</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
- {slots.map(i=><button key={i} title={w.dir} data-slot={i} draggable onDragStart={e=>{drag.current=i;if(tickets.current[i])e.dataTransfer.setData('application/x-aincrad-terminal',tickets.current[i]);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i+1))}} onDragEnd={()=>{drag.current=null}} onDragOver={e=>{if(drag.current!=null)e.preventDefault()}} onDrop={e=>{
+ </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10" title="可从同一工作树的其他窗口拖入运行中的终端" onDragOver={ev=>{if(ev.dataTransfer.types.includes('application/x-aincrad-terminal'))ev.preventDefault()}} onDrop={drop13}>{!slots.length&&plan?.order?.length>0&&<button disabled={busy} title="新建终端，不执行历史命令" onClick={()=>job(rebuild14)}>重建终端 · {plan.order.length}</button>}{assistant&&<button data-agent12="" className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Asuna</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
+ {slots.map(i=><button key={i} title={w.dir} data-slot={i} draggable onDragStart={e=>{drag.current=i;call('scroll14',{id:w.id,slot:i,ticket:tickets.current[i],lines:captures.current[i]?.()||''}).catch(()=>{});if(tickets.current[i])e.dataTransfer.setData('application/x-aincrad-terminal',tickets.current[i]);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i+1))}} onDragEnd={()=>{drag.current=null}} onDragOver={e=>{if(drag.current!=null)e.preventDefault()}} onDrop={e=>{
  e.preventDefault()
  const from=drag.current;if(from==null)return;e.stopPropagation();drag.current=null
  if(from===i||!slots.includes(from))return
@@ -200,17 +230,27 @@ export function Bench({assistant,models=[],target,close,compose,minimize,switche
  }})}</div>}
  {slot===-1&&<pre className="term6">{out||w.dir}</pre>}
  <div className="panes8" data-panes8="" hidden={slot<0}>
- {slots.map(i=><Terminal key={i+':'+(restarts.current[i]||0)} id={w.id} slot={i} ticket={tickets.current[i]} moved={moved} report={code=>Exits(prev=>({...prev,[i]:code}))} active={slot===i} visible={slot===i||side===i} error={E}/>)}
+ {slots.map(i=><Terminal captures={captures} history14={history14} key={i+':'+(restarts.current[i]||0)} id={w.id} slot={i} ticket={tickets.current[i]} moved={moved} report={code=>Exits(prev=>({...prev,[i]:code}))} active={slot===i} visible={slot===i||side===i} error={E}/>)}
  </div>
  </div></div>}</div>
 }
-function Terminal({id,slot,ticket,moved,active,visible,error,report}){
+function Terminal({captures,history14,id,slot,ticket,moved,active,visible,error,report}){
  const [trust,Trust]=useState(false)
  const host=useRef(),term=useRef()
  useEffect(()=>{
  const x=new Xterm({fontFamily:'Consolas, monospace',fontSize:13,scrollback:4000,cursorBlink:true,theme:{background:'#171923',foreground:'#dde3f0'},allowProposedApi:false})
  const fit=new FitAddon()
  term.current=x;x.loadAddon(fit);x.open(host.current)
+ captures.current[slot]=()=>{
+  const b=x.buffer.normal,lines=[]
+  for(let i=Math.max(0,b.length-500);i<b.length;i++)lines.push(b.getLine(i)?.translateToString(true)||'')
+  return lines.join('\n').trimEnd().slice(-65536)
+ }
+ const prior=history14.current[slot]
+ delete history14.current[slot]
+ if(prior)x.write(prior.replace(/\n/g,'\r\n')+'\r\n',()=>{
+  if(host.current&&captures.current[slot]?.().length)host.current.dataset.restored14='yes'
+ })
  let alive=true,timer,idle=0
  const send=(name,v)=>call(name,{id,slot,ticket,...v}).catch(e=>{if(alive)error(e.message)})
  x.onData(data=>{for(let i=0;i<data.length;i+=32768)send('input',{data:data.slice(i,i+32768)})})
@@ -232,7 +272,7 @@ function Terminal({id,slot,ticket,moved,active,visible,error,report}){
  else timer=setTimeout(poll,++idle<5?65:host.current?.getClientRects().length?100:500)
  }
  poll()
- return ()=>{alive=false;clearTimeout(timer);ro.disconnect();x.dispose()}
+ return ()=>{alive=false;clearTimeout(timer);ro.disconnect();delete captures.current[slot];x.dispose()}
  },[id,slot])
  useEffect(()=>{if(active)term.current?.focus()},[active])
  return <>{active&&trust&&<button data-trust112="" style={{position:'absolute',right:12,zIndex:3}} onClick={()=>term.current?.focus()}>核对仓库后在终端选择 · Esc 返回</button>}<div data-work={id} data-pty={slot} ref={host} className="pty11" hidden={!visible} aria-label={'终端 '+(slot+1)} onKeyDown={e=>e.stopPropagation()}/></>
