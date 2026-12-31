@@ -222,8 +222,18 @@ function layers24(view){
 function Progress8({row,canEdit=false,draft}){
  const drag25=useRef(null)
  const [edgeMsg25,edgeNote25]=useState('')
+ const [board30,Board30]=useState(false)
+ const [bucket29,Bucket29]=useState(null)
  const [scope24,scopeTo24]=useState(null)
  const refs22=useRef(new Map())
+ const [focus31,Focus31]=useState(null)
+ const cards31=useRef(new Map())
+ React.useLayoutEffect(()=>{
+  if(!focus31||focus31.row!==row.id)return
+  const node=(focus31.card?cards31:refs22).current.get(focus31.id)
+  node?.focus({preventScroll:true})
+  node?.scrollIntoView({block:'nearest',inline:'nearest'})
+ },[focus31,row.id])
  const [pending22,filter22]=useState(false)
  const [anchor,A]=useState(null),[msg,M]=useState(''),[err,E]=useState(''),[busy,B]=useState(false)
  const formatted=()=>formatDiffComment({...anchor,body:msg.trim()})+'\n分支'+anchor.side+'行；先核对最新版本：\n'+quoteMarkdownNoteExcerpt(anchor.excerpt)
@@ -262,34 +272,67 @@ function Progress8({row,canEdit=false,draft}){
  const after28=selected&&reach28(selected.id,id=>downstream.get(id))
  const related=selected&&new Set([selected.id,...upstream,...after28])
  const attention=view.filter(j=>j.state==='失败'||j.blocked.some(id=>!downstream.has(id)))
- function reveal22(id){
-  filter22(false);scopeTo24(null)
-  requestAnimationFrame(()=>refs22.current.get(id)?.focus())
+ const lanes29=['待执行','开发中','等待依赖','失败','待保存','已保存','未完成'].map(state=>[state,view.filter(j=>j.state===state)]).filter(([,items])=>items.length)
+ const lane29=bucket29?.row===row.id&&lanes29.find(([state])=>state===bucket29.state)
+ function drag31(id){
+  return {draggable:canEdit,
+   onDragStart:ev=>{drag25.current={id,revision25};ev.dataTransfer.effectAllowed='link';ev.dataTransfer.setData('application/x-aincrad-edge',id)},
+   onDragEnd:()=>{drag25.current=null},
+   onDragOver:ev=>{if(canEdit&&drag25.current&&drag25.current.id!==id){ev.preventDefault();ev.dataTransfer.dropEffect='link'}},
+   onDrop:ev=>{ev.preventDefault();const src=drag25.current;drag25.current=null
+    if(src&&ev.dataTransfer.getData('application/x-aincrad-edge')===src.id)edit25(src.id,id,false,src.revision25)}
+  }
  }
- return <details className="progress8" open={active(row)}><summary>开发进度 · {active(row)?view.filter(j=>j.state==='开发中').length+' 路开发 · ':''}{count}/{view.length} 个子任务已保存{events.some(e=>e.task==='断点恢复')?' · 已续跑':''}</summary>
- <nav className="map22" aria-label="子任务状态">
+ const phase31=events.findLast(e=>e.task==='闭环阶段')?.text
+ function reveal22(id){
+  Bucket29(null)
+  filter22(false);scopeTo24(null)
+  Focus31({row:row.id,id})
+ }
+ return <details className="progress8" open={active(row)}><summary>开发进度 · {active(row)?view.filter(j=>j.state==='开发中').length+' 路开发 · ':''}{count}/{view.length} 个子任务已保存{events.some(e=>e.task==='断点恢复')?' · 已续跑':''}{phase31&&' · '+phase31}</summary>
+ <nav className="map22"  aria-label="子任务状态">
+ <button type="button" aria-pressed={board30} onClick={()=>Board30(!board30)}>{board30?'依赖图':'任务看板'}</button>
+  {view.some(t=>t.blocked.length>0)&&<button type="button" onClick={()=>{
+ const waiting=view.filter(t=>t.blocked.length)
+ const target=waiting[(waiting.findIndex(t=>t.id===selected?.id)+1)%waiting.length]
+ Focus31({row:row.id,id:target.id,card:true})
+ Bucket29(null);filter22(false);scopeTo24({row:row.id,id:target.id});Board30(true)
+ }}>查看阻塞 · {view.filter(t=>t.blocked.length).length}</button>}
+ {lanes29.length>1&&<select aria-label="按任务状态筛选" style={{maxWidth:'12em'}} value={lane29?.[0]||''} onChange={ev=>{filter22(false);scopeTo24(null);Bucket29({row:row.id,state:ev.target.value})}}>
+ <option value="">全部状态 · {view.length}</option>{lanes29.map(([state,items])=><option key={state} value={state}>{state} · {items.length}</option>)}</select>}
  {attention.length>0&&<button type="button" onClick={()=>reveal22(attention[0].id)}>定位异常 · {attention.length}</button>}
- <div className="flow24">{[...levels,...(unresolved.length?[unresolved]:[])].map((ids,i)=><div key={i} className="level24">
+ {board30?<div className="board30" aria-label="任务看板">{(lane29?[lane29]:lanes29).map(([state,items])=><section key={state}>
+ <strong>{state} · {items.length}</strong>
+ {items.map(j=><button key={j.id} type="button" data-task30={j.id} {...drag31(j.id)}
+ ref={node=>{if(node)cards31.current.set(j.id,node);else cards31.current.delete(j.id)}}
+ onKeyDown={ev=>{
+  if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey)return
+  const i=items.indexOf(j),k={ArrowDown:(i+1)%items.length,ArrowUp:(i+items.length-1)%items.length,Home:0,End:items.length-1}[ev.key]
+  if(!Number.isInteger(k))return
+  ev.preventDefault();ev.stopPropagation();cards31.current.get(items[k].id)?.focus()
+ }} aria-pressed={selected?.id===j.id} title={j.file} onClick={()=>{Bucket29(null);filter22(false);scopeTo24(selected?.id===j.id?null:{row:row.id,id:j.id})}}>
+ <b>{j.id}</b><span>{j.file.split('/').pop()}</span>
+ <small>{j.owner||'未派发'}{j.blocked.length?' · 等待 '+j.blocked.join('、'):''}</small>
+ </button>)}</section>)}</div>:<div className="flow24">{[...levels,...(unresolved.length?[unresolved]:[])].map((ids,i)=><div key={i} className="level24">
  <small>{ids===unresolved?'依赖异常':i?'→ 第 '+(i+1)+' 批':'起点'}</small>
- {ids.map(id=>{const j=nodes.get(id);return <button key={id} type="button" data-state22={j.state}
- draggable={canEdit}
- onDragStart={ev=>{drag25.current={id,revision25};ev.dataTransfer.effectAllowed='link';ev.dataTransfer.setData('application/x-aincrad-edge',id)}}
- onDragEnd={()=>{drag25.current=null}}
- onDragOver={ev=>{if(canEdit&&drag25.current&&drag25.current.id!==id){ev.preventDefault();ev.dataTransfer.dropEffect='link'}}}
- onDrop={ev=>{ev.preventDefault();const source=drag25.current;drag25.current=null
-  if(source&&ev.dataTransfer.getData('application/x-aincrad-edge')===source.id)edit25(source.id,id,false,source.revision25)}} aria-pressed={selected?.id===id} title={j.file+' · '+j.state} onClick={()=>{filter22(false);scopeTo24(selected?.id===id?null:{row:row.id,id})}}>{j.id} · {j.state}</button>})}</div>)}</div>
- {canEdit&&<small className="edge25">拖动前置任务到未派发任务，或选中后指定后续任务</small>}
+ {ids.map(id=>{const j=nodes.get(id);return <button style={lane29&&lane29[0]!==j.state?{opacity:.55}:undefined} key={id} type="button" data-state22={j.state}
+ {...drag31(id)} aria-pressed={selected?.id===id} title={j.file+' · '+j.state} onClick={()=>{Bucket29(null);filter22(false);scopeTo24(selected?.id===id?null:{row:row.id,id})}}>{j.id} · {j.state}</button>})}</div>)}</div>}
+ {canEdit&&<small className="edge25">{board30?'拖动卡片到后续任务以添加依赖，点击查看关联':'拖动前置任务到未派发任务，或选中后指定后续任务'}</small>}
  {canEdit&&selected&&<select aria-label="添加后续任务" value="" onChange={ev=>edit25(selected.id,ev.target.value)}>
  <option value="" disabled>添加后续任务…</option>
  {view.filter(t=>t.id!==selected.id&&!upstream.has(t.id)&&!t.needs.includes(selected.id)&&!['开发中','已保存'].includes(t.state)).map(t=><option key={t.id} value={t.id}>{t.id}</option>)}</select>}
  {canEdit&&view.flatMap(t=>(t.manual25||[]).map(src=><button key={src+':'+t.id} type="button" onClick={()=>edit25(src,t.id,true)}>撤销 {src} → {t.id}</button>))}
  {edgeMsg25&&<small role="status">{edgeMsg25}</small>}
+ {selected&&selected.blocked.map(id=>nodes.has(id)?<button key={'block:'+id} type="button" onClick={()=>reveal22(id)}>定位阻塞项 · {id}</button>:<small key={'missing:'+id}>缺少依赖 · {id}</small>)}
  {selected&&<><small role="status">上游 {upstream.size} · 影响 {after28.size} 项</small><button type="button" onClick={()=>reveal22(selected.id)}>定位 {selected.id}</button><button type="button" onClick={()=>scopeTo24(null)}>退出关联视图</button></>}
- {count>0&&count<view.length&&<button type="button" aria-pressed={pending22} onClick={()=>{scopeTo24(null);filter22(!pending22)}}>{pending22?'显示全部':'仅未完成'}</button>}
+ {count>0&&count<view.length&&<button type="button" aria-pressed={pending22} onClick={()=>{Bucket29(null);scopeTo24(null);filter22(!pending22)}}>{pending22?'显示全部':'仅未完成'}</button>}
  </nav>
- {view.filter(j=>related?related.has(j.id):!pending22||count===view.length||j.state!=='已保存').map(j=>{
+ {view.filter(j=>lane29?lane29[0]===j.state:related?related.has(j.id):!pending22||count===view.length||j.state!=='已保存').map(j=>{
  const patch=events.findLast(x=>x.task==='修改中 '+j.id)?.text||events.findLast(x=>x.task==='已保存 '+j.id)?.text
- return <div key={j.id} className="job22" tabIndex={-1} ref={node=>{if(node)refs22.current.set(j.id,node);else refs22.current.delete(j.id)}}>
+ return <div key={j.id} className="job22" data-job31={j.id} tabIndex={-1}
+ onKeyDown={ev=>{if(board30&&ev.target===ev.currentTarget&&ev.key==='Escape'&&cards31.current.has(j.id)){
+  ev.preventDefault();ev.stopPropagation();Focus31({row:row.id,id:j.id,card:true})
+ }}} ref={node=>{if(node)refs22.current.set(j.id,node);else refs22.current.delete(j.id)}}>
  <div className="row"><b title={j.owner||j.id}>{j.owner||j.id}</b><span className="clip grow" title={j.file}>{j.file}</span><small>{j.state}</small></div>
  {!!j.needs.length&&<div className="needs22">依赖 {j.needs.map(id=><button type="button" key={id} disabled={!view.some(t=>t.id===id)} onClick={()=>reveal22(id)}>{id} · {!downstream.has(id)?'缺失':j.blocked.includes(id)?'未就绪':'已保存'}</button>)}</div>}
  {downstream.get(j.id).size>0&&<div className="needs22">后续 → {[...downstream.get(j.id)].map(id=><button type="button" key={id} onClick={()=>reveal22(id)}>{id}</button>)}</div>}

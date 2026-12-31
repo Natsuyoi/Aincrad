@@ -601,3 +601,20 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .flow24 button[draggable=true]:active{cursor:grabbing}
 .map22 .edge25{flex-basis:100%;color:var(--quiet)}
 .map22 select{max-width:100%;font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;padding:4px}
+
+.board30{display:flex;gap:10px;flex:1 0 100%;min-width:0;overflow-x:auto;padding:4px 0 10px}
+.board30 section{flex:1 0 154px;min-width:0;background:var(--side);border-radius:12px;padding:10px}
+.board30 strong{font-size:12px;color:var(--quiet)}
+.progress8 .map22 .board30 button{display:grid;gap:4px;width:100%;margin-top:8px;justify-items:start;text-align:left;background:var(--bg);border:1px solid var(--line);padding:10px}
+.progress8 .map22 .board30 button[aria-pressed=true]{border-color:var(--ink);background:var(--tint)}
+.board30 span,.board30 small{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.board30 small{color:var(--quiet)}
+
+.preview31{flex:none;max-height:32vh;overflow:auto;padding:6px 12px;background:var(--side);font-size:12px}
+.preview31>div{display:flex;gap:8px;margin:8px 0}
+.preview31 section{flex:1;min-width:140px}
+.preview31 pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;margin:5px 0}
+.hub19 .issue31{color:var(--ink);font-weight:600}
+.board30 button[draggable=true]{cursor:grab}
+
+.progress8 .job22:focus,.progress8 .board30 button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;scroll-margin:12px}

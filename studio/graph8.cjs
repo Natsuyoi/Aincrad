@@ -3,11 +3,16 @@ const {root,git,checked,command}=require('./stack6.cjs')
 const {change,guard}=require('./edits111.cjs')
 const {json,backend}=require('./orchestrator.cjs')
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex')
+function repair31(current,next,history=[]){
+ if(!next.trim()||next===current||history.includes(digest(next)))throw Error('修订无变化或退回已失败版本，请换一种修复方式')
+ return next
+}
 function validate(jobs,paths){
  if(!Array.isArray(jobs)||!jobs.length||jobs.length>8)throw Error('任务数应为 1–8')
  const ids=new Set()
  for(const t of jobs){
  if(!/^[a-z][a-z0-9_-]{0,23}$/.test(t?.id)||typeof t.id!=='string'||ids.has(t.id)||!paths.has(t.file)||typeof t.brief!=='string'||!t.brief.trim()||!Array.isArray(t.needs))throw Error('任务编号、路径或依赖无效')
+ if(Object.hasOwn(Object.prototype,t.id)||new Set(t.needs).size!==t.needs.length||t.needs.some(id=>typeof id!=='string'))throw Error('保留编号或重复依赖')
  ids.add(t.id)
  }
  const done=new Set()
@@ -29,7 +34,11 @@ function order27(wave,jobs,done){
   }
   return depth.get(id)
  }
- return wave.sort((a,b)=>tail(b.id)-tail(a.id))
+ // At equal depth, prefer work which releases the most immediate waiters.
+ // Recompute at each dispatch, after same-file serialization. Stable ties.
+ const unlock=id=>jobs.filter(t=>!done[t.id]&&t.needs.includes(id)&&
+  t.needs.every(k=>k===id||done[k])).length
+ return wave.sort((a,b)=>tail(b.id)-tail(a.id)||unlock(b.id)-unlock(a.id))
 }
 function edge25(jobs,done,locked,edit){
  const {from,to,expected,remove}=edit||{}
@@ -67,6 +76,11 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  checkpoint()
  }else{fixture.restore(dir,cp.plan);note('断点恢复','复用 '+Object.keys(cp.done).length+' 项成果，校验版本与文件摘要')}
  const jobs=cp.plan.jobs,paths=[...new Set(jobs.map(j=>j.file))]
+ validate(jobs,new Set(paths))
+ for(const id of Object.keys(cp.done)){
+  const task=jobs.find(t=>t.id===id)
+  if(!task||task.needs.some(k=>!Object.hasOwn(cp.done,k)))throw Error('断点依赖不一致：'+id)
+ }
  const read=(d,k)=>fs.readFileSync(checked(d,k),'utf8')
  const orig=Object.fromEntries(await Promise.all(paths.map(async k=>[k,await git(dir,'show',commit+':'+k)])))
  for(const k of paths)if(digest(read(dir,k))!==(cp.integrated[k]||digest(orig[k])))throw Error('工作区文件被外部修改：'+k)
@@ -197,6 +211,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(wave.length<ready.length)checkpoint()
  if(!wave.length)throw Error('没有就绪任务')
  order27(wave,jobs,cp.done)
+ if(wave.length>1)note('派发顺序',wave.map(t=>t.id).join(' → ')+' · 优先长依赖链，再比较直接解锁数')
  for(const t of wave)locked25.add(t.id)
  if(wave.length<ready.length)publish()
  note('就绪队列',wave.map(t=>t.id+' ← '+(t.needs.join(',')||'起点')).join('\n'))
@@ -266,7 +281,9 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  }):[]
  if(ctx.tools14!==true)note('终端已禁用','仅运行原有开发验证')
  evidence.push(...tty)
+ note('闭环阶段','第 '+(cp.round+1)+' 轮 · 自动测试')
  const ok=await verify()
+ note('闭环阶段',ok?'交叉审查':'测试失败 · 定位责任文件')
  cp.last14=ok?'通过':evidence.at(-1)?.slice(-450)
  const reviews=await pool(paths,async k=>{
  const owner=cp.fixed?.[k]||cp.arbitrated?.[k]||cp.done[jobs.filter(j=>j.file===k).at(-1).id].model
@@ -294,10 +311,12 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  }
 
  if(ok&&!bad.length){
+ note('闭环阶段','交付复测')
  if(!(await verify())||await diff()!==before)throw Error('交付重测不通过')
  const patch=path.join(holder,'changes.patch')
  fs.writeFileSync(patch,before);await git(dir,'apply','--reverse','--check',patch)
  note('Git Diff',before)
+ note('闭环阶段','复测通过 · 待审批')
  note('审批快照',JSON.stringify({folder:ctx.folder,commit,files:paths,sha:digest(before)}))
  for(const r of Object.values(cp.done)){
  const w=path.join(holder,r.worker)
@@ -307,22 +326,27 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  }
  if(cp.round>=2){checkpoint();throw Error('未通过审查或测试，保留成果供续跑')}
  if(!bad.length)throw Error('测试失败但评审均通过，保留断点，不覆盖已通过的文件')
+ note('闭环阶段','定向修订 · '+bad.map(r=>r.k).join('、'))
  const fixes=await pool(bad,async({k,owner,reason})=>{
  const s=read(dir,k)
  let last
  for(let attempt=0;attempt<2;attempt++){
  const preferred=attempt?models.find(m=>backend(m)!==backend(owner)):owner
  const ans=await ask('修订 '+k,'b',preferred,format+(last?'上次编辑未通过：'+last+'，请改用短且唯一的精确锚点。':'')+'\n'+acceptance(k)+'\n意见仅供参考，不得删掉其他已通过功能：'+reason+'\n'+evidence.join('\n')+'\n'+k+'\n'+s)
- try{return {k,s,after:guard(s,change(s,ans.text),acceptance(k)),model:ans.model}}
+ try{return {k,s,after:repair31(s,guard(s,change(s,ans.text),acceptance(k)),cp.failed31?.[k]),model:ans.model}}
  catch(err){if(attempt)throw err;last=err.message;note('修订重派',k+' · '+last)}
  }
  })
+ signal.throwIfAborted()
+ for(const {k,s} of fixes)if(read(dir,k)!==s||digest(s)!==cp.integrated[k])throw Error('整批修订暂停，工作区已改变：'+k)
+ cp.failed31??={}
  cp.fixed??={}
  for(const {k,s,after,model} of fixes){
  if(read(dir,k)!==s)throw Error('修订前文件已改变')
+ cp.failed31[k]=[...(cp.failed31[k]||[]),digest(s)].slice(-2)
  cp.fixed[k]=model;writeChecked(k,s,after)
  }
  cp.round++;checkpoint()
  }
 }
-module.exports={validate,merge,execute,edge25,order27}
+module.exports={repair31,validate,merge,execute,edge25,order27}

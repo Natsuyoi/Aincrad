@@ -6,6 +6,15 @@ export function Hub19({s,names,confirmOp}){
  const {items,audit}=s.hub19||{items:[],audit:[]}
  const [mode,M]=useState('installed'),[id,I]=useState(''),[kind,K]=useState('core')
  const [name,N]=useState(''),[url,V]=useState(''),[text,T]=useState(starter),[error,E]=useState(''),[busy,B]=useState(false)
+ const [q30,Q30]=useState(''),[filter30,F30]=useState('all'),[member30,M30]=useState('')
+ const [project31,Project31]=useState('')
+ const issues31=i=>[i.project&&!s.projects.some(p=>p.id===i.project)&&'项目不可用',i.kind==='core'&&!i.project&&'未绑定项目',!i.members.length&&'未授权成员',i.members.some(m=>!names[m])&&'成员已失效'].filter(Boolean)
+ const visible30=items.filter(x=>{
+  const scope=s.projects.find(p=>p.id===x.project)?.name
+  return (!project31||x.project===project31||(!x.project&&x.kind!=='core'))&&(!member30||x.members.includes(member30))&&
+   (filter30==='all'||(filter30==='issues'?issues31(x).length>0:filter30==='on'?x.enabled:filter30==='off'?!x.enabled:filter30==='global'?x.enabled&&!x.project:x.kind===filter30))&&
+   [x.name,types[x.kind],scope,...(x.tools||[]).map(t=>t.name)].some(t=>t?.toLowerCase().includes(q30.trim().toLowerCase()))
+ })
  const item=items.find(i=>i.id===id)
  function go(mode,id=''){M(mode);I(id);E('')}
  async function send(v){
@@ -22,8 +31,15 @@ export function Hub19({s,names,confirmOp}){
  {mode==='installed'&&<>
  {!items.length?<div className="empty19"><Box size={26}/><strong>连接你的第一个工具</strong><small>从项目分析或一项技能开始。新安装的扩展默认关闭。</small><button className="tint" onClick={()=>go('store')}><Plus/>添加扩展</button></div>:<>
  <small>在聊天框或自主开发中开启工具选择。每次执行都需要审批。</small>
- {items.map(i=><button className="item19" key={i.id} data-edit19={i.name} onClick={()=>go('edit',i.id)}>
- {i.kind==='skill'?<BookOpen/>:<Box/>}<span className="grow"><strong>{i.name}</strong><small>{types[i.kind]} · {i.tools?i.tools.length+' 个工具':i.description}</small></span><small className={i.enabled?'on19':''}>{i.enabled?'已启用':'已关闭'}</small><Settings2/></button>)}</>}
+ <input type="search" aria-label="搜索扩展" placeholder="搜索扩展、工具或项目" value={q30} onChange={ev=>Q30(ev.target.value)}/>
+ <div className="row"><select aria-label="扩展筛选" value={filter30} onChange={ev=>F30(ev.target.value)}>{Object.entries({all:'全部扩展',on:'已启用',off:'已关闭',global:'跨项目启用',issues:'待配置或失效',...types}).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select>
+ <select aria-label="授权成员" value={member30} onChange={ev=>M30(ev.target.value)}><option value="">全部成员</option>{Object.entries(names).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></div>
+ <select aria-label="项目范围" value={project31} onChange={ev=>Project31(ev.target.value)}><option value="">全部项目</option>{s.projects.map(p=><option key={p.id} value={p.id}>{p.name} · 含跨项目</option>)}</select>
+ <small>{visible30.length} / {items.length} 项 · 已启用 {items.filter(i=>i.enabled).length} 项</small>
+ {!visible30.length&&<button onClick={()=>{Q30('');Project31('');F30('all');M30('')}}>无匹配项 · 清除筛选</button>}
+ {visible30.map(i=><div key={i.id} className="row"><button className="item19 grow" data-edit19={i.name} onClick={()=>go('edit',i.id)}>
+ {i.kind==='skill'?<BookOpen/>:<Box/>}<span className="grow"><strong>{i.name}</strong><small>{types[i.kind]} · {i.tools?i.tools.length+' 个工具':i.description}</small><small>{i.project?s.projects.find(p=>p.id===i.project)?.name||'项目不可用':i.kind==='core'?'未绑定项目':'所有会话'} · {i.members.map(m=>names[m]).filter(Boolean).join('、')||'未授权成员'}</small>{issues31(i).length>0&&<small className="issue31">{issues31(i).join(' · ')}</small>}</span><small className={i.enabled?'on19':''}>{i.enabled?'已启用':'已关闭'}</small><Settings2/></button>
+ {i.enabled&&<button type="button" disabled={busy} aria-label={'停用 '+i.name} onClick={()=>confirmOp('停用 '+i.name+' 并撤销待审批的调用？保留成员和项目配置。',()=>send({...i,op:'save',enabled:false}))}>停用</button>}</div>)}</>}
  </>}
  {mode==='store'&&<>
  <select data-kind19="" aria-label="扩展类型" value={kind} onChange={e=>{K(e.target.value);E('')}}><option value="core">Aincrad 内置工具</option><option value="skill">导入 SKILL.md</option><option value="http">连接本机 MCP 服务</option></select>

@@ -28,6 +28,24 @@ function patchStats(patch){
  }
  return {plus,minus}
 }
+export function conflicts30(text){
+ // Parse complete regions only; malformed or nested markers require manual editing.
+ const parts=[]
+ let h=null
+ for(const m of text.matchAll(/^(<{7}|[|]{7}|={7}|>{7})(?:[ \t][^\r\n]*)?\r?(?:\n|$)/gm)){
+  const mark=m[1][0],end=m.index+m[0].length
+  if(mark==='<'&&!h){h={index:m.index,start:end};continue}
+  if(!h)return null
+  if(mark==='|'&&!h.base&&!h.right){h.base=m.index;h.baseStart=end;continue}
+  if(mark==='='&&!h.right){h.separator=m.index;h.stop=h.base??m.index;h.right=end;continue}
+  if(mark==='>'&&h.right){
+   parts.push({...h,end,ancestor:h.baseStart?text.slice(h.baseStart,h.separator):null,left:text.slice(h.start,h.stop),incoming:text.slice(h.right,m.index)})
+   h=null;continue
+  }
+  return null
+ }
+ return h?null:parts
+}
 export function Bench({assistant,activity20='',models=[],target,close,compose,minimize,switcher}){
  const [w,W]=useState(null),[doc,D]=useState(null),[text,T]=useState(''),[filter,F]=useState(''),[out,O]=useState(''),[busy,B]=useState(false),[pair,P]=useState(['','']),[err,E]=useState('')
  const [status,setStatus]=useState(null),[query,Query]=useState(''),[exits,Exits]=useState({})
@@ -38,13 +56,26 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  const drag=useRef(null),tickets=useRef({}),captures=useRef({}),history14=useRef({})
  const [history,History]=useState(null)
  const [merge,Merge]=useState(null)
- const hunk=merge&&doc?.file===merge.file&&/^<<<<<<<[^\n]*\n([\s\S]*?)(?:^\|{7}[^\n]*\n[\s\S]*?)?^=======\r?\n([\s\S]*?)^>>>>>>>[^\n]*(?:\n|$)/m.exec(text)
+ const [which30,Which30]=useState(0),[undo30,Undo30]=useState(null)
+ const parts30=React.useMemo(()=>merge&&doc?.file===merge.file?conflicts30(text):[],[text,merge,doc?.file])
+ const index30=Math.min(which30,Math.max(0,(parts30?.length||0)-1))
+ const hunk=parts30?.[index30]
+ function jump30(i){
+  const part=parts30[i],el=editor28.current
+  if(!part||!el)return
+  Which30(i);el.focus()
+  const pos=text.slice(0,part.index).replace(/\r\n/g,'\n')
+  el.setSelectionRange(pos.length,pos.length)
+  el.scrollTop=Math.max(0,(pos.split('\n').length-3)*(parseFloat(getComputedStyle(el).lineHeight)||20))
+ }
  function choose13(i){
-  if(hunk)T(text.slice(0,hunk.index)+(i===3?hunk[1]+hunk[2]:hunk[i])+text.slice(hunk.index+hunk[0].length))
+  if(!hunk)return
+  const next=text.slice(0,hunk.index)+(i===3?hunk.left+hunk.incoming:i===1?hunk.left:hunk.incoming)+text.slice(hunk.end)
+  Undo30({before:text,after:next,file:doc.file,index:index30});T(next);Which30(Math.min(index30,Math.max(0,parts30.length-2)))
  }
  function conflict13(file){job(async()=>{
   const data=await call('conflict13',{id:w.id,file})
-  D({...data,file});Merge({...data,file});T(data.text);setStatus(null);showFiles(false)
+  Which30(0);Undo30(null);D({...data,file});Merge({...data,file});T(data.text);setStatus(null);showFiles(false)
  })}
  function moved(i){
   delete tickets.current[i]
@@ -95,6 +126,19 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  const others=slots.filter(i=>i!==slot)
  const lane20=target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'
  const diff22=useRef(null)
+ function moveFile31(step){
+  const root=diff22.current
+  const files=Array.from(root?.querySelectorAll('[data-file27]')||[])
+  if(!files.length)return
+  const last=root.querySelector('[data-selected22]')
+  const i=files.findLastIndex(f=>f===last||last&&(f.compareDocumentPosition(last)&Node.DOCUMENT_POSITION_FOLLOWING))
+  const target=files[i<0?(step>0?0:files.length-1):(i+files.length+step)%files.length]
+  last?.removeAttribute('data-selected22')
+  target.setAttribute('data-selected22','')
+  target.focus();target.scrollIntoView({block:'nearest'})
+  Position29('文件 '+(files.indexOf(target)+1)+' / '+files.length)
+  Focus28(target.textContent.trim().split(' b/').pop())
+ }
  function nextHunk22(step){
   const root=diff22.current,items=Array.from(root?.querySelectorAll('[data-hunk22]')||[])
   if(!items.length)return
@@ -110,6 +154,27 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
   items[pos].scrollIntoView({block:'nearest'})
  }
  const [focus28,Focus28]=useState('')
+ const [position29,Position29]=useState('')
+ useEffect(()=>{
+  Position29('')
+  if(!review)return
+  const frame=requestAnimationFrame(()=>{
+   const root=diff22.current
+   const first=root?.querySelector('[data-hunk22]')
+   if(!first||root.contains(document.activeElement))return
+   root.scrollTop=Math.max(0,first.getBoundingClientRect().top-root.getBoundingClientRect().top+root.scrollTop-42)
+  })
+  return ()=>cancelAnimationFrame(frame)
+ },[review])
+ function navigate29(ev,i){
+  if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey)return
+  const index=slots.indexOf(i)
+  const n={Home:0,End:slots.length-1,ArrowLeft:(index+slots.length-1)%slots.length,ArrowRight:(index+1)%slots.length}[ev.key]
+  if(!Number.isInteger(n)||index<0)return
+  ev.preventDefault();ev.stopPropagation()
+  const button=ev.currentTarget.parentNode.querySelector('[data-slot="'+slots[n]+'"]')
+  button?.focus();button?.click()
+ }
  const stats21=React.useMemo(()=>review&&patchStats(review.patch),[review])
  const [resources24,report24]=useState(null)
  const [checking24,check24]=useState(false)
@@ -244,12 +309,12 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  {branches.names.map(n=><option key={n}>{n}</option>)}</select>
  <input aria-label="新分支名" placeholder="新分支名" value={branch} onChange={e=>Branch(e.target.value)}/><button disabled={busy||dirty||!branch.trim()} onClick={()=>manage('create11',{name:branch.trim()})}>创建</button></div>
  {!!slots.length&&<small>切换分支前请关闭当前副本的终端</small>}</>}
- {review&&<><small>{review.branch} · {review.count} 个文件 · <span className="plus">+{stats21.plus}</span> <span className="minus">−{stats21.minus}</span> · 仅提交到此副本</small>
+ {review&&<><small>{review.branch} · {review.count} 个文件 · <span className="plus">+{stats21.plus}</span> <span className="minus">−{stats21.minus}</span> · 仅提交到此副本{position29&&' · '+position29}</small>
  <div className="row"><select aria-label="跳到暂存文件" style={{maxWidth:'42%'}} value="" onChange={ev=>{
   const node=diff22.current?.querySelector('[data-file27="'+ev.target.value+'"]')
   if(node){
    diff22.current.querySelector('[data-selected22]')?.removeAttribute('data-selected22')
-   node.focus();node.scrollIntoView({block:'start'})
+   node.setAttribute('data-selected22','');Position29('');node.focus();node.scrollIntoView({block:'start'})
    let add=0,del=0,hunks=0
    for(let p=node.nextElementSibling;p&&!p.hasAttribute('data-file27');p=p.nextElementSibling){
     if(p.hasAttribute('data-hunk22'))hunks++
@@ -258,14 +323,16 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
    }
    Focus28(ev.target.selectedOptions[0].text+' · '+hunks+' 处 · +'+add+' −'+del)
   }
- }}><option value="" disabled>跳到文件</option>{review.patch.split('\n').map((line,n)=>line.startsWith('diff --git ')?<option key={n} value={n}>{line.slice(11).split(' b/').pop()}</option>:null)}</select><small className="grow">差异块 · Alt + ↑ / ↓</small>
+ }}><option value="" disabled>跳到文件</option>{review.patch.split('\n').map((line,n)=>line.startsWith('diff --git ')?<option key={n} value={n}>{line.slice(11).split(' b/').pop()}</option>:null)}</select><small className="grow">Alt + ↑↓ 差异块 · ←→ 文件</small>
  {[[-1,'上一处'],[1,'下一处']].map(([step,label])=><button key={label} onClick={()=>{
  const last=diff22.current?.querySelector('[data-selected22]')
  if(last)last.focus()
  nextHunk22(step)
  }}>{label}</button>)}</div>
  {focus28&&<small role="status">{focus28}</small>}
- <pre ref={diff22} tabIndex={0} onKeyDown={ev=>{if(ev.altKey&&['ArrowUp','ArrowDown'].includes(ev.key)){ev.preventDefault();ev.stopPropagation();nextHunk22(ev.key==='ArrowUp'?-1:1)}}}>{review.patch.split('\n').map((line,i)=><span key={i} {...(line.startsWith('diff --git ')?{'data-file27':i,tabIndex:-1}:{})} {...(line.startsWith('@@ ')?{'data-hunk22':'',tabIndex:-1,onFocus:ev=>{diff22.current.querySelector('[data-selected22]')?.removeAttribute('data-selected22');ev.currentTarget.setAttribute('data-selected22','')}}:{})} className={line.startsWith('+')?'plus':line.startsWith('-')?'minus':''}>{line+'\n'}</span>)}</pre>
+ <pre ref={diff22} tabIndex={0} onKeyDown={ev=>{if(ev.altKey&&!ev.ctrlKey&&!ev.metaKey&&['ArrowLeft','ArrowRight'].includes(ev.key)){
+  ev.preventDefault();ev.stopPropagation();moveFile31(ev.key==='ArrowLeft'?-1:1);return
+ }if(ev.altKey&&['ArrowUp','ArrowDown'].includes(ev.key)){ev.preventDefault();ev.stopPropagation();nextHunk22(ev.key==='ArrowUp'?-1:1)}}}>{review.patch.split('\n').map((line,i)=><span key={i} {...(line.startsWith('diff --git ')?{'data-file27':i,tabIndex:-1}:{})} {...(line.startsWith('@@ ')?{'data-hunk22':'',tabIndex:-1,onFocus:ev=>{const blocks=Array.from(diff22.current.querySelectorAll('[data-hunk22]'));const file=Array.from(diff22.current.querySelectorAll('[data-file27]')).findLast(f=>f.compareDocumentPosition(ev.currentTarget)&Node.DOCUMENT_POSITION_FOLLOWING);if(file)Focus28(file.textContent.trim().split(' b/').pop());Position29('变更 '+(blocks.indexOf(ev.currentTarget)+1)+' / '+blocks.length);diff22.current.querySelector('[data-selected22]')?.removeAttribute('data-selected22');ev.currentTarget.setAttribute('data-selected22','')}}:{})} className={line.startsWith('+')?'plus':line.startsWith('-')?'minus':''}>{line+'\n'}</span>)}</pre>
  <div className="row"><input aria-label="提交说明" placeholder="提交说明" value={message} maxLength={140} onChange={e=>Message(e.target.value)}/><button disabled={busy||dirty||!message.trim()} onClick={()=>manage('commit11',{message,token:review.token})}>本地提交</button><button onClick={()=>Review(null)}>取消</button></div></>}
  </div>}
  {!!status.count&&<div className="row" data-groups8="">{[['all','全部'],['staged','已暂存'],['working','工作区'],['conflict','冲突']].map(([k,label])=><button key={k} disabled={busy} data-group8={k} style={k==='all'?undefined:{'--portion':(100*status.counts[k]/Math.max(1,status.count))+'%'}} aria-pressed={status.group===k} className={status.group===k?'tint':''} onClick={()=>refreshGit(query,0,k)}>{label} {status.counts[k]}</button>)}</div>}
@@ -296,15 +363,19 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  <Seam kind="grip11" axis="x" ratio={sizes[0]/100} reset={0.21} reverse={false} set={v=>resize(0,v)}/><div className={slot===-2&&!doc&&!show?"body6 focus13":"body6"} style={{'--term':(slot===-2&&!doc&&!show?70:sizes[2])+'%'}}><header><small className="clip grow">{doc?.file||'选择文件'}{dirty?' •':''}</small>
  {doc&&/\.(py|tsx?|jsx?|vue)$/.test(doc.file)&&<button onClick={()=>{const v=[...pair];v[doc.file.endsWith('.py')?0:1]=doc.file;P(v)}}>选作{doc.file.endsWith('.py')?'后端':'前端'}</button>}
  {!target.lane&&pair.every(Boolean)&&<button title={pair.join(' + ')} onClick={()=>{if(safe())compose(pair)}}>交给 Asuna · 基于 HEAD</button>}
- {merge&&doc?.file===merge.file&&(hunk?<>{[['当前',1],['传入',2],['两者',3]].map(([name,i])=><button key={i} data-pick13={i} disabled={busy} onClick={()=>choose13(i)}>保留{name}</button>)}</>:<button data-resolve13="" disabled={dirty||busy} onClick={()=>job(async()=>{
+ {merge&&doc?.file===merge.file&&undo30?.file===doc.file&&undo30.after===text&&dirty&&<button disabled={busy} onClick={()=>{T(undo30.before);Which30(undo30.index);Undo30(null)}}>撤销取舍</button>}
+ {merge&&doc?.file===merge.file&&(parts30===null?<small role="alert">冲突标记不完整，请手动检查</small>:hunk?<><button title="定位上一处未解决冲突" onClick={()=>jump30((index30+parts30.length-1)%parts30.length)}>↑</button><button title="定位下一处未解决冲突"  onClick={()=>jump30((index30+1)%parts30.length)}>冲突 {index30+1}/{parts30.length} ↓</button>{[['当前',1],['传入',2],['两者',3]].map(([name,i])=><button key={i} data-pick13={i} disabled={busy} onClick={()=>choose13(i)}>保留{name}</button>)}</>:<button data-resolve13="" disabled={dirty||busy} onClick={()=>job(async()=>{
  await call('resolve13',{id:w.id,file:merge.file,token:merge.token})
  Merge(null);publish();setStatus(await call('status',{id:w.id}))
  })}>{dirty?'先保存再暂存':'已解决 · 暂存'}</button>)}
  <button data-save11="" title="保存当前文件 · Ctrl+S" disabled={!dirty||busy} onClick={save}>保存</button></header>
-  <div className="pair11" style={{gridTemplateColumns:show?sizes[1]+'% 6px minmax(0,1fr)':'1fr'}}>{show&&<Seam kind="grip11" axis="x" ratio={sizes[1]/100} reset={0.48} reverse={false} set={v=>resize(1,v)}/>}{url&&<div className="live10"  hidden={!show}><header><small className="grow">{url}</small><button onClick={()=>Stamp(x=>x+1)}>刷新</button><button onClick={()=>call('previewStop',{id:w.id}).then(()=>{Url('');Show(false)}).catch(e=>E(e.message))}>停止服务</button></header><iframe key={stamp} title="实时预览" sandbox="allow-scripts allow-forms allow-same-origin" referrerPolicy="no-referrer" src={url}/></div>}
+  {hunk&&<details className="preview31"><summary>对照冲突 · {index30+1}/{parts30.length}</summary><div>
+  {[['当前',hunk.left],['共同祖先',hunk.ancestor],['传入',hunk.incoming]].map(([label,code])=>code!=null&&<section key={label}><strong>{label}</strong><pre>{code||'（空）'}</pre></section>)}
+  </div></details>}
+  <div className="pair11"  style={{gridTemplateColumns:show?sizes[1]+'% 6px minmax(0,1fr)':'1fr'}}>{show&&<Seam kind="grip11" axis="x" ratio={sizes[1]/100} reset={0.48} reverse={false} set={v=>resize(1,v)}/>}{url&&<div className="live10"  hidden={!show}><header><small className="grow">{url}</small><button onClick={()=>Stamp(x=>x+1)}>刷新</button><button onClick={()=>call('previewStop',{id:w.id}).then(()=>{Url('');Show(false)}).catch(e=>E(e.message))}>停止服务</button></header><iframe key={stamp} title="实时预览" sandbox="allow-scripts allow-forms allow-same-origin" referrerPolicy="no-referrer" src={url}/></div>}
  <div className="edit6" ><pre ref={ref}>{text.split('\n').map((_,i)=>i+1).join('\n')}</pre><textarea ref={editor28} disabled={!doc} aria-label="源码编辑器" wrap="off" spellCheck={false} value={text} onScroll={e=>ref.current.scrollTop=e.target.scrollTop} onChange={e=>T(e.target.value)} onKeyDown={e=>{e.stopPropagation();if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='s'){e.preventDefault();if(!busy&&!e.repeat&&!e.nativeEvent.isComposing)save()}}}/></div>
  </div><Seam kind="grip11" axis="y" ratio={sizes[2]/100} reset={0.28} reverse={true} set={v=>resize(2,v)}/><header className="tabs10" title="可从同一工作树的其他窗口拖入运行中的终端" onDragOver={ev=>{if(ev.dataTransfer.types.includes('application/x-aincrad-terminal'))ev.preventDefault()}} onDrop={drop13}>{!slots.length&&plan?.order?.length>0&&<button disabled={busy} title="新建终端，不执行历史命令" onClick={()=>job(rebuild14)}>重建终端 · {plan.order.length}</button>}{assistant&&<button data-agent12="" aria-pressed={slot===-2} className={slot===-2?'tint':''} onClick={()=>Slot(-2)}>Asuna{activity20?(" · "+activity20):""}</button>}<button className={slot===-1?'tint':''} onClick={()=>Slot(-1)}>输出</button>
- {slots.map(i=><button key={i} title={lane20+' · '+w.dir+' · '+(exits[i]==null?'运行中':'已退出')} data-slot={i} draggable onDragStart={e=>{drag.current=i;call('scroll14',{id:w.id,slot:i,ticket:tickets.current[i],lines:captures.current[i]?.()||''}).catch(()=>{});if(tickets.current[i])e.dataTransfer.setData('application/x-aincrad-terminal',tickets.current[i]);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i+1))}} onDragEnd={()=>{drag.current=null}} onDragOver={e=>{if(drag.current!=null)e.preventDefault()}} onDrop={e=>{
+ {slots.map(i=><button key={i} title={lane20+' · '+w.dir+' · '+(exits[i]==null?'运行中':'已退出')} data-slot={i} aria-keyshortcuts="ArrowLeft ArrowRight Home End" onKeyDown={ev=>navigate29(ev,i)} draggable onDragStart={e=>{drag.current=i;call('scroll14',{id:w.id,slot:i,ticket:tickets.current[i],lines:captures.current[i]?.()||''}).catch(()=>{});if(tickets.current[i])e.dataTransfer.setData('application/x-aincrad-terminal',tickets.current[i]);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i+1))}} onDragEnd={()=>{drag.current=null}} onDragOver={e=>{if(drag.current!=null)e.preventDefault()}} onDrop={e=>{
  e.preventDefault()
  const from=drag.current;if(from==null)return;e.stopPropagation();drag.current=null
  if(from===i||!slots.includes(from))return
