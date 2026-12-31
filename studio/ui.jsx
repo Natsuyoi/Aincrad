@@ -119,7 +119,7 @@ function Agent12({s,project,jump,local}){
  }
  return <>
  {row&&<><div className="row"><b className="grow clip">{row.question}</b><button onClick={()=>jump(row)}>转到会话 ↗</button></div>
- <div aria-live="polite" className="signal12">{active(row)?running.map(x=>x.model+' · '+x.task).join('　')||events.at(-1)?.task||'准备中':row.status==='completed'?'已交付':'已停止 · 在会话中查看原因'}</div>
+ <div aria-live="polite" className="signal12">{active(row)?running.map(x=>x.model+' · '+x.task).join('　')||events.at(-1)?.task||'准备中':row.status==='completed'?(row.answer?.startsWith('待审批')?'待审批 · 检查补丁后再合入':'已交付'):'已停止 · 在会话中查看原因'}</div>
  {active(row)&&<div className="row"><small className="grow">{s.reviews15?.[row.id]?'已请求暂停 · 当前调用结束后等待':'后台执行中 · 可切换会话或最小化'}</small><Gate15 s={s} row={row}/><button onClick={()=>call('stop',row.id)}>停止任务</button></div>}
  {events.some(t=>t.task==='上下文压缩')&&<details><summary>规划记录 · 已压缩 {events.filter(t=>t.task==='上下文压缩').length} 份上下文</summary>{events.filter(t=>t.task==='上下文压缩').map(t=><p key={t.text}>{t.text}</p>)}</details>}
  {s.accepting?.includes(row.id)&&<Append10 key={row.id} id={row.id} row={row}/>}
@@ -179,7 +179,25 @@ const Patch12=React.memo(function Patch12({text,file,feedback,sha}){
  return <details data-path14={file} data-ready14={sha?1:0} className="patch12" onToggle={e=>set(e.currentTarget.open)}><summary>分支改动 · +{data.added} −{data.removed}{text.endsWith('预览已截断')?' · 部分':''}</summary>
  {expanded&&<pre>{data.lines.map(([a,b,k,line],i)=><span key={i} data-kind={k} className={a||b?'line13':''} role={a||b?'button':undefined} tabIndex={a||b?0:undefined} title="针对这行提出修改意见" onClick={()=>{if(a||b)feedback({sha,filePath:file,lineNumber:b||a,side:b?'新':'原',excerpt:line.slice(1,121).trim()})}} onKeyDown={e=>{if(e.key==='Enter'){e.stopPropagation();e.currentTarget.click()}}}><i>{a}</i><i>{b}</i>{line+'\n'}</span>)}</pre>}</details>
 })
+// A previous attempt in the trace is not evidence that a job is still running.
+function jobView22(jobs,events,live){
+ const saved=new Set(),latest=new Map()
+ for(const ev of events){
+  if(ev.task?.startsWith('已保存 '))saved.add(ev.task.slice(4))
+  const match=/^(?:开发|补丁重试) (.+)$/.exec(ev.task)
+  if(match)latest.set(match[1],ev)
+ }
+ return jobs.map(j=>{
+  const attempt=latest.get(j.id),blocked=j.needs.filter(id=>!saved.has(id))
+  const state=saved.has(j.id)?'已保存':!live?'未完成':attempt?.status==='失败'?'失败':
+   attempt?.status==='生成中'&&!attempt.end&&!attempt.restoredUnconfirmed&&!attempt.providerSessionOnly?'开发中':
+   blocked.length?'等待依赖':attempt?.end?'待保存':'待执行'
+  return {...j,blocked,state,owner:attempt?.model}
+ })
+}
 function Progress8({row,canEdit=false,draft}){
+ const refs22=useRef(new Map())
+ const [pending22,filter22]=useState(false)
  const [anchor,A]=useState(null),[msg,M]=useState(''),[err,E]=useState(''),[busy,B]=useState(false)
  const formatted=()=>formatDiffComment({...anchor,body:msg.trim()})+'\n分支'+anchor.side+'行；先核对最新版本：\n'+quoteMarkdownNoteExcerpt(anchor.excerpt)
  async function submit(){
@@ -188,17 +206,27 @@ function Progress8({row,canEdit=false,draft}){
  try{await call('append10',{id:row.id,text:formatted(),mode:'line',anchor});A('');M('');E('已提交局部返工')}
  catch(e){E(e.message)}finally{B(false)}
  }
- const events=JSON.parse(row.trace),done=new Set(events.filter(e=>e.task?.startsWith('已保存 ')).map(e=>e.task.slice(4)))
+ const events=JSON.parse(row.trace)
  const plan=events.findLast(e=>e.task==='任务图')||events.find(e=>e.task==='仓库定位'&&e.text)
  if(!plan)return null
  let jobs
  try{jobs=plan.task==='任务图'?JSON.parse(plan.text):JSON.parse(plan.text.replace(/^`{3}(json)?|`{3}$/g,'').trim()).jobs}catch{return null}
  if(!Array.isArray(jobs)||!jobs.every(j=>typeof j?.id==='string'&&typeof j.file==='string'&&Array.isArray(j.needs)&&j.needs.every(d=>typeof d==='string')))return null
- return <details className="progress8" open={active(row)}><summary>开发进度 · {active(row)?events.filter(e=>e.status==='生成中'&&!e.end).length+' 路执行 · ':''}{done.size}/{jobs.length} 个子任务已保存{events.some(e=>e.task==='断点恢复')?' · 已续跑':''}</summary>
- {jobs.map(j=>{const running=events.some(e=>['开发 '+j.id,'补丁重试 '+j.id].includes(e.task)&&e.status==='生成中'&&active(row))
+ const view=jobView22(jobs,events,active(row)),count=view.filter(j=>j.state==='已保存').length
+ function reveal22(id){
+  filter22(false)
+  requestAnimationFrame(()=>refs22.current.get(id)?.focus())
+ }
+ return <details className="progress8" open={active(row)}><summary>开发进度 · {active(row)?view.filter(j=>j.state==='开发中').length+' 路开发 · ':''}{count}/{view.length} 个子任务已保存{events.some(e=>e.task==='断点恢复')?' · 已续跑':''}</summary>
+ <nav className="map22" aria-label="子任务状态">
+ {view.map(j=><button type="button" key={j.id} data-state22={j.state} title={j.file+' · '+j.state} onClick={()=>reveal22(j.id)}>{j.id} · {j.state}</button>)}
+ {count>0&&count<view.length&&<button type="button" aria-pressed={pending22} onClick={()=>filter22(!pending22)}>{pending22?'显示全部':'仅未完成'}</button>}
+ </nav>
+ {view.filter(j=>!pending22||count===view.length||j.state!=='已保存').map(j=>{
  const patch=events.findLast(x=>x.task==='修改中 '+j.id)?.text||events.findLast(x=>x.task==='已保存 '+j.id)?.text
- const owner=events.findLast(x=>['开发 '+j.id,'补丁重试 '+j.id].includes(x.task))?.model
- return <div key={j.id}><div className="row"><b>{owner||j.id}</b><span className="clip grow" title={j.file}>{j.file}</span><small>{done.has(j.id)?'已保存':running?'开发中':j.needs.filter(k=>!done.has(k)).length?'等待 '+j.needs.join('、'):'待执行'}</small></div>
+ return <div key={j.id} className="job22" tabIndex={-1} ref={node=>{if(node)refs22.current.set(j.id,node);else refs22.current.delete(j.id)}}>
+ <div className="row"><b title={j.owner||j.id}>{j.owner||j.id}</b><span className="clip grow" title={j.file}>{j.file}</span><small>{j.state}</small></div>
+ {!!j.needs.length&&<div className="needs22">依赖 {j.needs.map(id=><button type="button" key={id} disabled={!view.some(t=>t.id===id)} onClick={()=>reveal22(id)}>{id} · {j.blocked.includes(id)?'未就绪':'已保存'}</button>)}</div>}
  {patch&&<Patch12 text={patch} file={j.file} sha={events.findLast(x=>x.task==='分支版本 '+j.id)?.text} feedback={v=>{A(v);M("");E("")}}/>}</div>})}
  {anchor&&<section className="feedback13"><small>{anchor.filePath} · {anchor.side}行 {anchor.lineNumber} · {anchor.excerpt}</small>
  <div className="row"><input data-comment13="" autoFocus className="grow" value={msg} maxLength={800} placeholder="描述这行需要怎样修改…" onKeyDown={e=>e.stopPropagation()} onChange={e=>M(e.target.value)}/>

@@ -92,6 +92,15 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  const [partner,Partner]=useState(null)
  const others=slots.filter(i=>i!==slot)
  const lane20=target.task?'交付工作树':target.lane?'独立副本 '+target.lane:'主工作区'
+ const diff22=useRef(null)
+ function nextHunk22(step){
+  const root=diff22.current,items=Array.from(root?.querySelectorAll('[data-hunk22]')||[])
+  if(!items.length)return
+  const i=items.indexOf(document.activeElement)
+  const pos=i<0?(step>0?0:items.length-1):(i+step+items.length)%items.length
+  items[pos].focus()
+  items[pos].scrollIntoView({block:'nearest'})
+ }
  const stats21=React.useMemo(()=>review&&patchStats(review.patch),[review])
  const failed21=slots.filter(i=>typeof exits[i]==='number'&&exits[i]!==0)
  const side=split&&slot>=0?(others.includes(partner)?partner:others.find(i=>exits[i]==null)??others[0]):undefined
@@ -200,7 +209,13 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  <input aria-label="新分支名" placeholder="新分支名" value={branch} onChange={e=>Branch(e.target.value)}/><button disabled={busy||dirty||!branch.trim()} onClick={()=>manage('create11',{name:branch.trim()})}>创建</button></div>
  {!!slots.length&&<small>切换分支前请关闭当前副本的终端</small>}</>}
  {review&&<><small>{review.branch} · {review.count} 个文件 · <span className="plus">+{stats21.plus}</span> <span className="minus">−{stats21.minus}</span> · 仅提交到此副本</small>
- <pre tabIndex={0}>{review.patch.split('\n').map((line,i)=><span key={i} className={line.startsWith('+')?'plus':line.startsWith('-')?'minus':''}>{line+'\n'}</span>)}</pre>
+ <div className="row"><small className="grow">差异块 · Alt + ↑ / ↓</small>
+ {[[-1,'上一处'],[1,'下一处']].map(([step,label])=><button key={label} onClick={()=>{
+ const last=diff22.current?.querySelector('[data-selected22]')
+ if(last)last.focus()
+ nextHunk22(step)
+ }}>{label}</button>)}</div>
+ <pre ref={diff22} tabIndex={0} onKeyDown={ev=>{if(ev.altKey&&['ArrowUp','ArrowDown'].includes(ev.key)){ev.preventDefault();ev.stopPropagation();nextHunk22(ev.key==='ArrowUp'?-1:1)}}}>{review.patch.split('\n').map((line,i)=><span key={i} {...(line.startsWith('@@ ')?{'data-hunk22':'',tabIndex:-1,onFocus:ev=>{diff22.current.querySelector('[data-selected22]')?.removeAttribute('data-selected22');ev.currentTarget.setAttribute('data-selected22','')}}:{})} className={line.startsWith('+')?'plus':line.startsWith('-')?'minus':''}>{line+'\n'}</span>)}</pre>
  <div className="row"><input aria-label="提交说明" placeholder="提交说明" value={message} maxLength={140} onChange={e=>Message(e.target.value)}/><button disabled={busy||dirty||!message.trim()} onClick={()=>manage('commit11',{message,token:review.token})}>本地提交</button><button onClick={()=>Review(null)}>取消</button></div></>}
  </div>}
  {!!status.count&&<div className="row" data-groups8="">{[['all','全部'],['staged','已暂存'],['working','工作区'],['conflict','冲突']].map(([k,label])=><button key={k} disabled={busy} data-group8={k} style={k==='all'?undefined:{'--portion':(100*status.counts[k]/Math.max(1,status.count))+'%'}} aria-pressed={status.group===k} className={status.group===k?'tint':''} onClick={()=>refreshGit(query,0,k)}>{label} {status.counts[k]}</button>)}</div>}

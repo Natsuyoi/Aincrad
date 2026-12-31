@@ -579,3 +579,9 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .care14 label{display:flex;align-items:center;gap:6px;margin:7px 0}
 .care14 input,.care14 select{width:auto;min-width:0;max-width:100%}
 .care14 small{display:block;opacity:.75}
+.map22,.needs22{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;color:var(--quiet);font-size:12px}
+.progress8 .map22 button,.progress8 .needs22 button{font-size:12px;padding:4px 8px;min-height:26px;border-radius:7px;overflow-wrap:anywhere}
+.map22 [data-state22="开发中"],.map22 [aria-pressed="true"],[data-selected22]{background:var(--tint);color:var(--ink)}
+.map22 [data-state22="已保存"]{border-bottom:2px solid #439b78}
+.map22 [data-state22="失败"]{border-bottom:2px solid #d46565}
+.job22:focus,[data-hunk22]:focus{outline:1px solid currentColor;outline-offset:-1px;border-radius:5px}
