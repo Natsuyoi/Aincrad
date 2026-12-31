@@ -195,6 +195,11 @@ function jobView22(jobs,events,live){
   return {...j,blocked,state,owner:attempt?.model}
  })
 }
+function links23(view){
+ const next=new Map(view.map(j=>[j.id,new Set()]))
+ for(const j of view)for(const id of j.needs)if(id!==j.id)next.get(id)?.add(j.id)
+ return next
+}
 function Progress8({row,canEdit=false,draft}){
  const refs22=useRef(new Map())
  const [pending22,filter22]=useState(false)
@@ -213,12 +218,15 @@ function Progress8({row,canEdit=false,draft}){
  try{jobs=plan.task==='任务图'?JSON.parse(plan.text):JSON.parse(plan.text.replace(/^`{3}(json)?|`{3}$/g,'').trim()).jobs}catch{return null}
  if(!Array.isArray(jobs)||!jobs.every(j=>typeof j?.id==='string'&&typeof j.file==='string'&&Array.isArray(j.needs)&&j.needs.every(d=>typeof d==='string')))return null
  const view=jobView22(jobs,events,active(row)),count=view.filter(j=>j.state==='已保存').length
+ const downstream=links23(view)
+ const attention=view.filter(j=>j.state==='失败'||j.blocked.some(id=>!downstream.has(id)))
  function reveal22(id){
   filter22(false)
   requestAnimationFrame(()=>refs22.current.get(id)?.focus())
  }
  return <details className="progress8" open={active(row)}><summary>开发进度 · {active(row)?view.filter(j=>j.state==='开发中').length+' 路开发 · ':''}{count}/{view.length} 个子任务已保存{events.some(e=>e.task==='断点恢复')?' · 已续跑':''}</summary>
  <nav className="map22" aria-label="子任务状态">
+ {attention.length>0&&<button type="button" onClick={()=>reveal22(attention[0].id)}>定位异常 · {attention.length}</button>}
  {view.map(j=><button type="button" key={j.id} data-state22={j.state} title={j.file+' · '+j.state} onClick={()=>reveal22(j.id)}>{j.id} · {j.state}</button>)}
  {count>0&&count<view.length&&<button type="button" aria-pressed={pending22} onClick={()=>filter22(!pending22)}>{pending22?'显示全部':'仅未完成'}</button>}
  </nav>
@@ -226,7 +234,8 @@ function Progress8({row,canEdit=false,draft}){
  const patch=events.findLast(x=>x.task==='修改中 '+j.id)?.text||events.findLast(x=>x.task==='已保存 '+j.id)?.text
  return <div key={j.id} className="job22" tabIndex={-1} ref={node=>{if(node)refs22.current.set(j.id,node);else refs22.current.delete(j.id)}}>
  <div className="row"><b title={j.owner||j.id}>{j.owner||j.id}</b><span className="clip grow" title={j.file}>{j.file}</span><small>{j.state}</small></div>
- {!!j.needs.length&&<div className="needs22">依赖 {j.needs.map(id=><button type="button" key={id} disabled={!view.some(t=>t.id===id)} onClick={()=>reveal22(id)}>{id} · {j.blocked.includes(id)?'未就绪':'已保存'}</button>)}</div>}
+ {!!j.needs.length&&<div className="needs22">依赖 {j.needs.map(id=><button type="button" key={id} disabled={!view.some(t=>t.id===id)} onClick={()=>reveal22(id)}>{id} · {!downstream.has(id)?'缺失':j.blocked.includes(id)?'未就绪':'已保存'}</button>)}</div>}
+ {downstream.get(j.id).size>0&&<div className="needs22">后续 → {[...downstream.get(j.id)].map(id=><button type="button" key={id} onClick={()=>reveal22(id)}>{id}</button>)}</div>}
  {patch&&<Patch12 text={patch} file={j.file} sha={events.findLast(x=>x.task==='分支版本 '+j.id)?.text} feedback={v=>{A(v);M("");E("")}}/>}</div>})}
  {anchor&&<section className="feedback13"><small>{anchor.filePath} · {anchor.side}行 {anchor.lineNumber} · {anchor.excerpt}</small>
  <div className="row"><input data-comment13="" autoFocus className="grow" value={msg} maxLength={800} placeholder="描述这行需要怎样修改…" onKeyDown={e=>e.stopPropagation()} onChange={e=>M(e.target.value)}/>

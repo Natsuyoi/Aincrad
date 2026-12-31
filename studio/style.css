@@ -585,3 +585,7 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .map22 [data-state22="已保存"]{border-bottom:2px solid #439b78}
 .map22 [data-state22="失败"]{border-bottom:2px solid #d46565}
 .job22:focus,[data-hunk22]:focus{outline:1px solid currentColor;outline-offset:-1px;border-radius:5px}
+
+.grid6 .resources23{border-bottom:1px solid var(--line);padding-block:5px;margin-bottom:6px}
+.grid6 .resources23 summary{white-space:normal;overflow-wrap:anywhere}
+.grid6 .resources23 button[aria-pressed=true]{background:var(--tint);color:var(--ink)}

@@ -234,6 +234,11 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  {w&&<div className={filesOpen?"grid6 filesOpen16":"grid6"} style={{gridTemplateColumns:sizes[0]+'% 6px minmax(0,1fr)'}}><section><input placeholder="筛选文件" aria-label="筛选文件，Esc 清空" onKeyDown={e=>{
  if(e.key==='Escape'&&filter&&!e.nativeEvent.isComposing){e.stopPropagation();e.preventDefault();F('')}
  }} value={filter} onChange={e=>F(e.target.value)}/>
+ <details className="resources23"><summary title={w.dir}>{lane20} · {slots.filter(i=>exits[i]==null).length} 运行中{failed21.length?' · '+failed21.length+' 异常':''}</summary>
+ <button disabled={busy} onClick={()=>refreshGit('')}>{status?.counts?.conflict?'处理冲突 · '+status.counts.conflict:stale?'核对外部更新':'查看变更'} · {w.head}</button>
+ {url&&<button disabled={loading} onClick={preview}>{show?'隐藏':'恢复'}预览</button>}
+ {[...failed21,...slots.filter(i=>!failed21.includes(i))].map(i=><button key={i} aria-pressed={slot===i} onClick={()=>Slot(i)}>终端 {i+1} · {exits[i]==null?'运行中':'退出 '+exits[i]}</button>)}
+ </details>
  {Object.entries(group).map(([dir,files])=><details open key={dir}><summary>{dir}</summary>{files.map(f=><button disabled={busy} key={f} title={f} className={doc?.file===f?'tint':''} onClick={()=>read(f)}>{f.split('/').at(-1)}</button>)}</details>)}</section>
  <Seam kind="grip11" axis="x" ratio={sizes[0]/100} reset={0.21} reverse={false} set={v=>resize(0,v)}/><div className={slot===-2&&!doc&&!show?"body6 focus13":"body6"} style={{'--term':(slot===-2&&!doc&&!show?70:sizes[2])+'%'}}><header><small className="clip grow">{doc?.file||'选择文件'}{dirty?' •':''}</small>
  {doc&&/\.(py|tsx?|jsx?|vue)$/.test(doc.file)&&<button onClick={()=>{const v=[...pair];v[doc.file.endsWith('.py')?0:1]=doc.file;P(v)}}>选作{doc.file.endsWith('.py')?'后端':'前端'}</button>}
