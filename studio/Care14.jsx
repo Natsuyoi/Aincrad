@@ -40,9 +40,9 @@ export function Care14({state,resting,running,done,floating=true,onDraft}){
   function dismiss(){since=Date.now();expires=0;set(null)}
   document.addEventListener('visibilitychange',dismiss)
   const check=setInterval(()=>{
-   if(expires&&Date.now()>=expires)missed()
    if(document.hidden||document.activeElement?.matches('textarea,input,[contenteditable=true]')){dismiss();return}
    const now=Date.now()
+   if(expires&&now>=expires){missed();return}
    if(now<Number(localStorage.getItem(cool))||now-since<c.pace*60000||now-Number(localStorage.getItem('care14.last'))<c.pace*60000||quiet14(settings14()))return
    const day=new Date(now).toDateString()
    const key='care15.count'
