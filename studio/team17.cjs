@@ -42,7 +42,7 @@ async function pet(text,signal,local=false,context=null,custom=null,onPart=null,
  const res=await fetch('http://127.0.0.1:11434/api/chat',{
   method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({model:process.env.AINCRAD_LOCAL_MODEL,stream:!!onPart,keep_alive:context?180:0,think:false,
-    options:{num_predict:onPart?(short?32:48):context?48:160,...(context&&(!onPart||short)?{stop:["。"]}:{}),num_thread:2},
+    options:{num_predict:onPart?(short?20:48):context?48:160,...(context&&(!onPart||short)?{stop:short?["。","\n"]:["。"]}:{}),num_thread:2},
     messages:[{role:'system',content:(custom||'你是 Asuna。简洁回答，区分建议与已执行的操作。')+(short?'\n刚被打断，请按最新要求用一句简短中文回答，尽量八字内，不复述问题。':onPart?'\n语音模式：先用三至六字说完整结论，以句号结束。只在必要时再补充一句，不列举，不使用 Markdown。':context?'\n当前是实时语音对话，用自然中文简短回答，只说一句完整的话，最多二十个字，直接回答重点，不列举，不使用 Markdown。':'')},...(context||[]),{role:'user',content:text.trim()}]})
  })
  if(!res.ok)throw Error('local offline')

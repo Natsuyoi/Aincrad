@@ -9,7 +9,12 @@ export function duplex({phase,note,heard,end,terms=[]}){
  let generating=false,paused=null,offset=0,began=0,cut=false
  let preroll=[],frames=[],loud=0,quiet=0,floor=.0006,turns=0,fixture=false,probe=false,second=false
  const current=id=>!dead&&id===revision
- function silence(){tail=null;waiting=false;part=false;paused=null;offset=0;if(output){output.onended=null;output.stop();output.disconnect();output=null}}
+ let ahead=null
+ function unschedule(){
+  if(!ahead)return
+  ahead.player.stop();ahead.player.disconnect();ahead=null
+ }
+ function silence(){unschedule();tail=null;waiting=false;part=false;paused=null;offset=0;if(output){output.onended=null;output.stop();output.disconnect();output=null}}
  function release(){
  if(dead)return
  dead=true;queued.length=0;revision++;silence();watch?.();clearTimeout(clock)
@@ -20,6 +25,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  function lost(){if(!dead)end('已停止收音')}
  function interrupt(){
  revision++
+ unschedule()
  if(output){
  paused=output.buffer;offset+=Math.max(0,ctx.currentTime-began);output.onended=null;output.stop();output.disconnect();output=null;cut=true
  }else if(!paused&&!waiting)desk.call('barge').catch(lost)
@@ -73,9 +79,23 @@ export function duplex({phase,note,heard,end,terms=[]}){
  play(buf)
  }
  function play(buf){
- paused=null;began=ctx.currentTime
- const player=ctx.createBufferSource()
- output=player;player.buffer=buf;player.connect(ctx.destination)
+ const scheduled=ahead
+ ahead=null
+ paused=null;began=scheduled?.start??ctx.currentTime
+ const player=scheduled?.player??ctx.createBufferSource()
+ output=player
+ if(!scheduled){player.buffer=buf;player.connect(ctx.destination)}
+ // Schedule the decoded successor on the same audio clock instead of waiting
+ // for a renderer event between consecutive packets.
+ const pending=tail
+ if(pending)pending.then(next=>{
+  if(!next||next.done||dead||tail!==pending||output!==player||ahead)return
+  const start=began+buf.duration-offset
+  if(start<=ctx.currentTime)return
+  const source=ctx.createBufferSource()
+  source.buffer=next;source.connect(ctx.destination)
+  source.start(start);ahead={player:source,start}
+ }).catch(lost)
  player.onended=async()=>{if(output!==player||dead)return;output=null;offset=0;cut=false;player.disconnect()
  if(tail){
   const promise=tail
@@ -89,7 +109,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
  part=false
  desk.call('heardReply').catch(lost);phase('mic');last=performance.now()
  if(turns>=8)end('本次已完成 8 轮')}
- phase('speak');player.start(0,offset)
+ phase('speak');if(!scheduled)player.start(0,offset)
  if(probe&&part&&!offset)desk.call('probeEvent','tailPlaying')
  if(probe&&!offset&&!part)desk.call('probeEvent','playing')
  if(fixture&&!second){const id=revision;second=true;setTimeout(()=>{if(current(id))sample(1).catch(lost)},130)}

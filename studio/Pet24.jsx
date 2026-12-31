@@ -45,7 +45,7 @@ function Conversation(){
  ask(false);show('连接中')
  session.current=duplex({phase:p=>show(({mic:'正在听',decode:'识别中',chat:'思考中',speak:'回复中'})[p]),note:say,heard:say,end:stop})
  }
- return <div>{phase&&<LiveSignal/>}{phase?<button type="button" data-end-b3="" onClick={()=>stop()}>{phase} · 结束</button>:<button type="button" className="tint" data-talk-b3="" onClick={()=>ask(!invite)}>与 Asuna 语音对话</button>}
+ return <div>{phase&&<LiveSignal/>}{phase?<button type="button" data-end-b3="" onClick={()=>stop()}>{phase} · 结束</button>:<button type="button" className="tint" data-talk-b3="" onClick={()=>{if(!invite)desk.call("voiceWarm").catch(()=>{});ask(!invite)}}>与 Asuna 语音对话</button>}
  {invite&&<><small>播放中可插话。本机识别和回复，最多 8 轮或 5 分钟，失焦即停。</small><button type="button" data-begin-b3="" onClick={begin}>开启麦克风</button></>}
  <small role="status">{note}</small></div>
 }

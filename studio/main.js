@@ -372,6 +372,10 @@ async function handle(op,v,internal=false,owner=win){
   if(test&&!process.argv.includes('--pet24'))return null
   return localPet.listen(owner,test?path.join(base,'evidence/release24/folio-voice.wav'):null,v==='auto'||v?.language==='auto',v?.device)
  }
+ if(op==='voiceWarm'){
+  if(!windows.has(owner)||!owner.isFocused()||dialogue||petBusy||!process.env.AINCRAD_LOCAL_MODEL)return false
+  return team17.warmLocal()
+ }
  if(op==='localReady'){
   try{return (await (await fetch('http://127.0.0.1:11434/api/tags',{redirect:'error',signal:AbortSignal.timeout(2200)})).json()).models.some(m=>m.name===process.env.AINCRAD_LOCAL_MODEL)}catch{return false}
  }
@@ -684,7 +688,7 @@ app.whenReady().then(async()=>{
  ipcMain.handle('studio',(e,op,v)=>{
   const w=BrowserWindow.fromWebContents(e.sender)
   if(!w||!windows.has(w)||w.isDestroyed()||e.sender.isDestroyed()||e.senderFrame!==e.sender.mainFrame)return
-  if(windows.get(w).compact&&!['voiceNext','decodePCM','barge','heardReply','probeEvent','samplePCM','micDevices','talkBegin','talkEnd','localReady','localChat','petChat','petHealth','petHome','petStop','dictate24','petSummary','petPin','petRead'].includes(op))throw Error('请在工作台操作')
+  if(windows.get(w).compact&&!['voiceWarm','voiceNext','decodePCM','barge','heardReply','probeEvent','samplePCM','micDevices','talkBegin','talkEnd','localReady','localChat','petChat','petHealth','petHome','petStop','dictate24','petSummary','petPin','petRead'].includes(op))throw Error('请在工作台操作')
   return handle(op,v,false,w)
  })
  const discovery=scan()
