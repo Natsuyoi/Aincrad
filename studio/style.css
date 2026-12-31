@@ -589,3 +589,10 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .grid6 .resources23{border-bottom:1px solid var(--line);padding-block:5px;margin-bottom:6px}
 .grid6 .resources23 summary{white-space:normal;overflow-wrap:anywhere}
 .grid6 .resources23 button[aria-pressed=true]{background:var(--tint);color:var(--ink)}
+
+.flow24{display:flex;align-items:flex-start;gap:10px;overflow:auto;padding:4px 0 7px;flex:1 0 100%;min-width:0}
+.level24{display:grid;gap:5px;flex:0 0 auto;max-width:175px}
+.level24 small,.cache24 small{color:var(--quiet);line-height:1.6}
+.flow24 button[aria-pressed=true]{outline:1px solid currentColor;outline-offset:-1px}
+.grid6 .cache24{padding:4px 8px;overflow-wrap:anywhere}
+.grid6 .cache24 button{white-space:normal}

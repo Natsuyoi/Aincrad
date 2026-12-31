@@ -200,7 +200,27 @@ function links23(view){
  for(const j of view)for(const id of j.needs)if(id!==j.id)next.get(id)?.add(j.id)
  return next
 }
+function layers24(view){
+ const edges=links23(view),left=new Map(),levels=[]
+ for(const item of view)left.set(item.id,new Set(item.needs).size)
+ let wave=view.filter(item=>!left.get(item.id)).map(item=>item.id)
+ while(wave.length){
+  levels.push(wave)
+  const ready=[]
+  for(const id of wave){
+   left.delete(id)
+   for(const dest of edges.get(id)||[]){
+    if(!left.has(dest))continue
+    left.set(dest,left.get(dest)-1)
+    if(!left.get(dest))ready.push(dest)
+   }
+  }
+  wave=ready
+ }
+ return {levels,unresolved:[...left.keys()]}
+}
 function Progress8({row,canEdit=false,draft}){
+ const [scope24,scopeTo24]=useState(null)
  const refs22=useRef(new Map())
  const [pending22,filter22]=useState(false)
  const [anchor,A]=useState(null),[msg,M]=useState(''),[err,E]=useState(''),[busy,B]=useState(false)
@@ -219,18 +239,25 @@ function Progress8({row,canEdit=false,draft}){
  if(!Array.isArray(jobs)||!jobs.every(j=>typeof j?.id==='string'&&typeof j.file==='string'&&Array.isArray(j.needs)&&j.needs.every(d=>typeof d==='string')))return null
  const view=jobView22(jobs,events,active(row)),count=view.filter(j=>j.state==='已保存').length
  const downstream=links23(view)
+ const {levels,unresolved}=layers24(view)
+ const nodes=new Map(view.map(item=>[item.id,item]))
+ const selected=scope24?.row===row.id&&nodes.get(scope24.id)
+ const related=selected&&new Set([selected.id,...selected.needs,...downstream.get(selected.id)])
  const attention=view.filter(j=>j.state==='失败'||j.blocked.some(id=>!downstream.has(id)))
  function reveal22(id){
-  filter22(false)
+  filter22(false);scopeTo24(null)
   requestAnimationFrame(()=>refs22.current.get(id)?.focus())
  }
  return <details className="progress8" open={active(row)}><summary>开发进度 · {active(row)?view.filter(j=>j.state==='开发中').length+' 路开发 · ':''}{count}/{view.length} 个子任务已保存{events.some(e=>e.task==='断点恢复')?' · 已续跑':''}</summary>
  <nav className="map22" aria-label="子任务状态">
  {attention.length>0&&<button type="button" onClick={()=>reveal22(attention[0].id)}>定位异常 · {attention.length}</button>}
- {view.map(j=><button type="button" key={j.id} data-state22={j.state} title={j.file+' · '+j.state} onClick={()=>reveal22(j.id)}>{j.id} · {j.state}</button>)}
- {count>0&&count<view.length&&<button type="button" aria-pressed={pending22} onClick={()=>filter22(!pending22)}>{pending22?'显示全部':'仅未完成'}</button>}
+ <div className="flow24">{[...levels,...(unresolved.length?[unresolved]:[])].map((ids,i)=><div key={i} className="level24">
+ <small>{ids===unresolved?'依赖异常':i?'→ 第 '+(i+1)+' 批':'起点'}</small>
+ {ids.map(id=>{const j=nodes.get(id);return <button key={id} type="button" data-state22={j.state} aria-pressed={selected?.id===id} title={j.file+' · '+j.state} onClick={()=>{filter22(false);scopeTo24(selected?.id===id?null:{row:row.id,id})}}>{j.id} · {j.state}</button>})}</div>)}</div>
+ {selected&&<><button type="button" onClick={()=>reveal22(selected.id)}>定位 {selected.id}</button><button type="button" onClick={()=>scopeTo24(null)}>退出关联视图</button></>}
+ {count>0&&count<view.length&&<button type="button" aria-pressed={pending22} onClick={()=>{scopeTo24(null);filter22(!pending22)}}>{pending22?'显示全部':'仅未完成'}</button>}
  </nav>
- {view.filter(j=>!pending22||count===view.length||j.state!=='已保存').map(j=>{
+ {view.filter(j=>related?related.has(j.id):!pending22||count===view.length||j.state!=='已保存').map(j=>{
  const patch=events.findLast(x=>x.task==='修改中 '+j.id)?.text||events.findLast(x=>x.task==='已保存 '+j.id)?.text
  return <div key={j.id} className="job22" tabIndex={-1} ref={node=>{if(node)refs22.current.set(j.id,node);else refs22.current.delete(j.id)}}>
  <div className="row"><b title={j.owner||j.id}>{j.owner||j.id}</b><span className="clip grow" title={j.file}>{j.file}</span><small>{j.state}</small></div>

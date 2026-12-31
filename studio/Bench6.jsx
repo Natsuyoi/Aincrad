@@ -102,6 +102,13 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
   items[pos].scrollIntoView({block:'nearest'})
  }
  const stats21=React.useMemo(()=>review&&patchStats(review.patch),[review])
+ const [resources24,report24]=useState(null)
+ const [checking24,check24]=useState(false)
+ async function inspect24(mode){
+  if(checking24)return
+  check24(true)
+  try{report24(await window.desk.call('cache24',mode))}catch(error){E(error.message)}finally{check24(false)}
+ }
  const failed21=slots.filter(i=>typeof exits[i]==='number'&&exits[i]!==0)
  const side=split&&slot>=0?(others.includes(partner)?partner:others.find(i=>exits[i]==null)??others[0]):undefined
  useEffect(()=>{
@@ -234,10 +241,13 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  {w&&<div className={filesOpen?"grid6 filesOpen16":"grid6"} style={{gridTemplateColumns:sizes[0]+'% 6px minmax(0,1fr)'}}><section><input placeholder="筛选文件" aria-label="筛选文件，Esc 清空" onKeyDown={e=>{
  if(e.key==='Escape'&&filter&&!e.nativeEvent.isComposing){e.stopPropagation();e.preventDefault();F('')}
  }} value={filter} onChange={e=>F(e.target.value)}/>
- <details className="resources23"><summary title={w.dir}>{lane20} · {slots.filter(i=>exits[i]==null).length} 运行中{failed21.length?' · '+failed21.length+' 异常':''}</summary>
+ <details className="resources23" onToggle={event=>{if(event.currentTarget.open)inspect24('read')}}><summary title={w.dir}>{lane20} · {slots.filter(i=>exits[i]==null).length} 运行中{failed21.length?' · '+failed21.length+' 异常':''}</summary>
  <button disabled={busy} onClick={()=>refreshGit('')}>{status?.counts?.conflict?'处理冲突 · '+status.counts.conflict:stale?'核对外部更新':'查看变更'} · {w.head}</button>
  {url&&<button disabled={loading} onClick={preview}>{show?'隐藏':'恢复'}预览</button>}
  {[...failed21,...slots.filter(i=>!failed21.includes(i))].map(i=><button key={i} aria-pressed={slot===i} onClick={()=>Slot(i)}>终端 {i+1} · {exits[i]==null?'运行中':'退出 '+exits[i]}</button>)}
+ <button disabled={checking24} data-cache24="" onClick={()=>inspect24('read')}>资源 · {checking24?'检查中…':'刷新'}</button>
+ {resources24&&<div className="cache24"><small>全局 · {resources24.jobs} 个任务<br/>可用内存 {(resources24.free/1024).toFixed(1)} GiB</small>
+ <button disabled={checking24||resources24.jobs>0||!resources24.bytes} title="仅清理全局 HTTP 缓存，需二次确认" onClick={()=>inspect24('clear')}>清理网页缓存 · {(resources24.bytes/1048576).toFixed(1)} MiB</button></div>}
  </details>
  {Object.entries(group).map(([dir,files])=><details open key={dir}><summary>{dir}</summary>{files.map(f=><button disabled={busy} key={f} title={f} className={doc?.file===f?'tint':''} onClick={()=>read(f)}>{f.split('/').at(-1)}</button>)}</details>)}</section>
  <Seam kind="grip11" axis="x" ratio={sizes[0]/100} reset={0.21} reverse={false} set={v=>resize(0,v)}/><div className={slot===-2&&!doc&&!show?"body6 focus13":"body6"} style={{'--term':(slot===-2&&!doc&&!show?70:sizes[2])+'%'}}><header><small className="clip grow">{doc?.file||'选择文件'}{dirty?' •':''}</small>
