@@ -386,7 +386,7 @@ async function handle(op,v,internal=false,owner=win){
   if((dialogue||v?.loop)&&(!active||active.owner!==owner||active.rounds>=8))throw Error('请先结束对话')
   const {tone,recall,mayRecall,selectNotes,followUp17}=require('./companion15.cjs')
   const memory14=local&&v?.memory14===true&&mayRecall(v?.text)&&!(interrupted&&/^(请)?(停一下|只说一句|说重点|简短点)[，,。！! ]*(只说一句|说重点|简短点)?[。！! ]*$/.test(v.text.trim()))
-  const style14=local&&typeof v?.text==='string'?tone(v.style14,v.text,interrupted,active?.history?.at(-2)?.content):null
+  const style14=local&&typeof v?.text==='string'?tone(v.style14,v.text,interrupted,followUp17(v.text,active?.history)):null
   if(local)v=v?.text
   if(petBusy||typeof v!=='string'||!v.trim()||v.length>3000)throw Error('桌宠忙或消息无效')
   petBusy=true

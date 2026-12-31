@@ -13,6 +13,19 @@ function terms(s){
  }
  return out
 }
+// Filter only at retrieval. Never purge, rewrite, or expire pinned/manual data.
+function activeNotes(rows,now=Date.now()){
+ const seen=new Set(),result=[]
+ for(const row of rows){
+  if(!row.pin&&row.slot&&row.source==='待办'&&row.at>0&&now-row.at>30*86400000)continue
+  const key=row.body.normalize('NFKC').trim().replace(/\s+/g,' ')
+  if(!key||seen.has(key))continue
+  seen.add(key)
+  const {body,source,pin}=row
+  result.push({body,source,pin})
+ }
+ return result
+}
 function rank(rows,q,k=5){
  const query=[...new Set(terms(q.slice(0,1200)))].slice(0,120)
  const codes=q.toLowerCase().match(/[a-z][a-z0-9]*-\d+(?:-[a-z0-9]+)*/g)||[]
@@ -93,7 +106,7 @@ function create(db,refresh,valid){
  async function retrieve(member,pid,q,team=false){
   let refs=[]
   if(!team){
-   const rows=all("SELECT n.body,coalesce(m.kind,'手动') AS source,coalesce(m.pin,0) AS pin FROM notes n LEFT JOIN meta18 m ON n.id=m.id WHERE n.member=? ORDER BY n.rowid DESC",member).filter(r=>!unsafe.test(r.body))
+   const rows=activeNotes(all("SELECT n.body,m.at,m.slot,coalesce(m.kind,'手动') AS source,coalesce(m.pin,0) AS pin FROM notes n LEFT JOIN meta18 m ON n.id=m.id WHERE n.member=? ORDER BY m.pin IS 1 DESC,m.at DESC,n.rowid DESC",member).filter(r=>!unsafe.test(r.body)))
    refs=[...new Set([...rows.filter(r=>r.pin).slice(0,2),...rank(rows,q,4)])].slice(0,5)
   }
   const p=pid&&project(pid)

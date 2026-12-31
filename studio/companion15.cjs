@@ -7,7 +7,10 @@ function tone(style,text,interrupted=false,previous=""){
  if(interrupted||/简短|只说|直接|别说太多|说重点/.test(text))return '专注'
  if(/不累了|不紧张了|不难受了|好多了|换个话题/.test(text))return null
  const comfort=/有点累|好累|烦躁|心烦|难受|失落|沮丧|紧张|担心|焦虑|陪陪我|慢点|放慢|想静静|好难过|压力好大/
- if(/^(嗯|然后呢|是的|还有呢)[。？?！!]*$/.test(text)&&/先听我说|只想倾诉|只想吐槽|别给建议/.test(previous))return '倾听'
+ if(/^(嗯|嗯嗯|然后呢|继续|再说一点|是的|对啊|还有呢|是啊)[。？?！!]*$/.test(text.trim())&&previous){
+  const prior=tone(style,previous,false,'')
+  if(['倾听','温柔','明快'].includes(prior))return prior
+ }
  if(comfort.test(text)||(/^(嗯|是啊|对啊|然后呢|那怎么办|再说一点|还有呢)[。？?！!]*$/.test(text)&&comfort.test(previous)))return '温柔'
  if(/太好了|搞定了|成功了|好开心|通过了|庆祝/.test(text)&&!/没有|没通过|不开心|没成功/.test(text))return '明快'
  return null
@@ -28,7 +31,7 @@ function followUp17(text,history){
  const prompts=history.filter(x=>x.role==='user').map(x=>x.content).slice(-3).reverse()
  for(const prompt of prompts){
   if(!mayRecall(prompt)||/换个话题|先不聊|忘掉刚才/.test(prompt))break
-  if(!/^(嗯|然后呢|继续|还有呢|那呢|为什么|怎么做|再说一点)[？?。！!]*$/.test(prompt.trim()))return prompt
+  if(!/^(嗯|嗯嗯|是的|对啊|是啊|然后呢|继续|还有呢|那呢|为什么|怎么做|再说一点)[？?。！!]*$/.test(prompt.trim()))return prompt
  }
  return ''
 }
@@ -36,7 +39,8 @@ function recall(text,previous){
  return previous&&mayRecall(previous)&&text.length<=40&&/^(那|接着|上次|刚才|继续|再说|它|这个|那个|然后|还有呢|为什么|怎么做)/.test(text.trim())
   ?text+'\n'+previous.slice(-120):text
 }
-function greeting(running,done,hour,index,mode='均衡'){
+function greeting(running,done,hour,index,mode='均衡',missed=false){
+ if(missed&&mode==='均衡'&&!done)return ['我在，等你有空再聊。','陪我聊一会儿，先不聊任务。']
  if(mode==='倾听')return index%2?['想聊聊刚才发生的事吗？我先听你说。','先听我说，暂时不用给建议。']:['如果想说点什么，我在。','我只想倾诉，先陪我聊一会儿。']
  if(mode==='休息')return index%2?['累了就停一会儿，我在。','陪我放松一下，先不聊工作。']:['想歇两分钟吗？','陪我做个简短的放松练习。']
  if(running&&index%2)return ['任务还没结束。要先看看进度吗？','请帮我概括当前进度，不要启动新任务。']

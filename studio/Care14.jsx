@@ -50,7 +50,7 @@ export function Care14({state,resting,running,done,floating=true,onDraft}){
    if(count>=([1,2,4].includes(c.limit16)?c.limit16:4)||!Number.isInteger(count)||count<0)return
    acknowledged.current=false;since=now;expires=now+90000
    localStorage.setItem('care15.day',day);localStorage.setItem(key,String(count+1))
-   localStorage.setItem('care14.last',String(now));set(greeting(running,done,new Date(now).getHours(),count,c.mode16))
+   localStorage.setItem('care14.last',String(now));set(greeting(running,done,new Date(now).getHours(),count,c.mode16,Number(localStorage.getItem(strikes))>0))
   },15000)
   return ()=>{document.removeEventListener('visibilitychange',dismiss);clearInterval(check)}
  },[resting,running,done,muted,c.pace,c.mode16,c.limit16,floating])
