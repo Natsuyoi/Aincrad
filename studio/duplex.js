@@ -95,7 +95,14 @@ export function duplex({phase,note,heard,end,terms=[]}){
  if(!r.audio?.[0]?.length){end('语音合成不可用，已停止收音');return}
  const buf=await ctx.decodeAudioData(new Uint8Array(r.audio[0]).buffer)
  if(!current(id))return
- if(r.more)tail=desk.call('voiceNext',r.round).then(bytes=>bytes?.length&&!dead?ctx.decodeAudioData(new Uint8Array(bytes).buffer):null).catch(()=>null)
+ if(r.more){
+  // Keep paused speech resumable; discard packets only after a confirmed cut.
+  const pending=desk.call('voiceNext',r.round).then(bytes=>{
+   if(dead||tail!==pending||!bytes?.length)return null
+   return ctx.decodeAudioData(new Uint8Array(bytes).buffer)
+  }).catch(()=>null)
+  tail=pending
+ }
  play(buf)
  }
  function play(buf){
