@@ -1,6 +1,9 @@
 // Local, transient cues only. Never infer mood from background sensors.
 function tone(style,text,interrupted=false,previous=""){
  if(style!=='随语境')return ['温柔','明快','专注'].includes(style)?style:null
+ if(/先别说话|到这里吧|我想自己待会|想一个人待|不聊这个了/.test(text))return null
+ if(/现在可以给建议|帮我想办法|现在谈方案/.test(text))return '专注'
+ if(/别急着回答|只要陪着我|我还没讲完|想说给你听/.test(text))return '倾听'
  if(/不要给我建议|别给我建议|不用给我建议|别急着出主意|让我说完|只想有人听|不用帮我分析|先听我说|只听我说|就听我说|别给建议|听我说完|只想倾诉|只想吐槽|别急着解决/.test(text))return '倾听'
  if(/温柔点|说慢点|慢慢说|想听你安慰/.test(text))return '温柔'
  if(/给我建议|现在可以分析|说说你的建议/.test(text))return '专注'
@@ -8,7 +11,7 @@ function tone(style,text,interrupted=false,previous=""){
  if(interrupted||/简短|只说|直接|别说太多|说重点/.test(text))return '专注'
  if(/我们说点别的|不用安慰了|我缓过来了|已经没事了|不累了|不紧张了|不难受了|好多了|换个话题/.test(text))return null
  const comfort=/有点累|好累|烦躁|心烦|难受|失落|沮丧|紧张|担心|焦虑|陪陪我|慢点|放慢|想静静|好难过|压力好大/
- if(/^(嗯|嗯嗯|我在听|你接着说|再陪我一会儿|接着说|我在呢|接着呢|然后呢|继续|再说一点|是的|对啊|还有呢|是啊)[。？?！!]*$/.test(text.trim())&&previous){
+ if(/^(嗯|嗯嗯|我在听|你接着说|再陪我一会儿|接着说|我在呢|接着呢|然后呢|继续|再说一点|再陪我一下|我还在|接下来呢|是的|对啊|还有呢|是啊)[。？?！!]*$/.test(text.trim())&&previous){
   const prior=tone(style,previous,false,'')
   if(['倾听','温柔','明快'].includes(prior))return prior
  }
@@ -17,7 +20,7 @@ function tone(style,text,interrupted=false,previous=""){
  return null
 }
 function mayRecall(text){
- return typeof text==='string'&&!/别再提|先别回忆|这次不看以前|不要翻旧账|只听我说|就听我说|先听我说|别联想|别联系以前/.test(text)&&!/(?:不要|不想|不用|不)(?:再)?(?:参考|使用|读取|查|看|提|用)?(?:我的|以前的|之前的|长期)?(?:记忆|笔记)|别(?:查|用|提)(?:记忆|笔记)|只看当前|忽略(?:之前的|我的)?(?:记忆|笔记)|^换个话题/.test(text)
+ return typeof text==='string'&&!/别再提|那条记忆不对|记错了|别记这个|不要记住|先别回忆|这次不看以前|不要翻旧账|只听我说|就听我说|先听我说|别联想|别联系以前/.test(text)&&!/(?:不要|不想|不用|不)(?:再)?(?:参考|使用|读取|查|看|提|用)?(?:我的|以前的|之前的|长期)?(?:记忆|笔记)|别(?:查|用|提)(?:记忆|笔记)|只看当前|忽略(?:之前的|我的)?(?:记忆|笔记)|^换个话题/.test(text)
 }
 function selectNotes(text,query,notes,rank){
  if(!notes.length||!mayRecall(text))return []
@@ -29,12 +32,12 @@ function selectNotes(text,query,notes,rank){
 }
 function followUp17(text,history){
  if(!mayRecall(text)||!Array.isArray(history))return ''
- const prompts=history.filter(x=>x.role==='user').map(x=>x.content).slice(-3).reverse()
+ const prompts=history.filter(x=>x.role==='user').map(x=>x.content).slice(-5).reverse()
  for(const prompt of prompts){
-  if(/换个话题|先不聊|我们说点别的|不用安慰了|忘掉刚才/.test(prompt))break
+  if(/到这里吧|先别说话|想一个人待|别再提|我好多了|换个话题|先不聊|我们说点别的|不用安慰了|忘掉刚才/.test(prompt))break
   if(/先听我说|只听我说|就听我说/.test(prompt))return '先听我说'
   if(!mayRecall(prompt))break
-  if(!/^(嗯|嗯嗯|我在听|你接着说|再陪我一会儿|我在呢|嗯好的|接着呢|接着说|是的|对啊|是啊|然后呢|继续|还有呢|那呢|为什么|怎么做|再说一点)[？?。！!]*$/.test(prompt.trim()))return prompt
+  if(!/^(嗯|嗯嗯|我在听|你接着说|再陪我一会儿|我在呢|嗯好的|接着呢|接着说|是的|对啊|是啊|然后呢|继续|还有呢|那呢|再陪我一下|我还在|接下来呢|为什么|怎么做|再说一点)[？?。！!]*$/.test(prompt.trim()))return prompt
  }
  return ''
 }

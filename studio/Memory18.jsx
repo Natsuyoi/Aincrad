@@ -6,7 +6,13 @@ export function Memory18({s,names,member,S,note,U,project,confirmOp,ask}){
  const [query,Q]=useState(''),[draft,T]=useState(''),[busy,B]=useState(false),[message,M]=useState('')
  const [data,A]=useState({rows:[],count:0}),[page,G]=useState(0)
  const [edit,Edit]=useState(null)
- useEffect(()=>Edit(null),[member,library])
+ const [undo27,Undo27]=useState(null)
+ useEffect(()=>{Edit(null);Undo27(null)},[member,library])
+ useEffect(()=>{
+  if(!undo27)return
+  const timer=setTimeout(()=>Undo27(null),60000)
+  return ()=>clearTimeout(timer)
+ },[undo27])
  const auto=!s.disabled18?.includes(member)
  const rows=library?data.rows:s.notes.filter(n=>n.member===member&&n.body.toLowerCase().includes(query.trim().toLowerCase()))
  useEffect(()=>{
@@ -21,7 +27,11 @@ export function Memory18({s,names,member,S,note,U,project,confirmOp,ask}){
   try{
    const result=await kb({op,project:pid,member,...v})
    if(op==='index'){reset();M('已索引 '+result+' 段 · '+s.projects.find(p=>p.id===pid)?.name)}
-   if(op==='correct'){Edit(null);M('已纠正并置顶，取消置顶后允许自动更新')}
+   if(op==='correct'){
+    Edit(null)
+    Undo27(v===undo27?null:{id:v.id,member:v.member,expected:v.body.trim(),body:v.expected})
+    M(v===undo27?'已恢复原文，仍保留置顶':'已纠正并置顶，取消置顶后允许自动更新')
+   }
    if(op==='share'){T('');reset()}
    if(op==='clear'||op==='remove')reset()
   }catch(e){M(e.message.split('Error: ').pop())}
@@ -44,6 +54,7 @@ export function Memory18({s,names,member,S,note,U,project,confirmOp,ask}){
  <small>只从与该成员的私聊提取。置顶后不自动覆盖；团队不会读取。</small></>}
  <div className="entry18"><textarea maxLength={500} data-entry18="" value={library?draft:note} onChange={e=>(library?T:U)(e.target.value)} placeholder={library?'添加团队约定…':'让 '+names[member]+' 记住…'}/><button data-add18="" disabled={busy||!(library?draft:note).trim()} onClick={add}><Plus/>{library?'共享至项目':'保存'}</button></div>
  {message&&<small role="status">{message}</small>}
+ {!library&&!edit&&undo27?.member===member&&undo27&&<button disabled={busy} onClick={()=>act('correct',undo27)}>恢复纠正前的原文</button>}
  <label className="query18"><Search/><input data-query18="" placeholder={library?'检索文档和约定':'搜索个人记忆'} value={query} onChange={e=>{Q(e.target.value);G(0)}}/></label>
  {!rows.length&&<small>{query?'没有匹配的内容':library?'暂无项目知识':'暂无记忆'}</small>}
  {rows.map(n=><section key={n.id} data-result18="">

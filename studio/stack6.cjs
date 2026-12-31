@@ -3,9 +3,16 @@ const {json,backend}=require('./orchestrator.cjs')
 const exec=promisify(execFile),read=f=>fs.readFileSync(f,'utf8')
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(path|pathext|systemroot|windir|temp|tmp|comspec|appdata|localappdata|userprofile|programfiles|programfiles\(x86\)|home|os|processor_architecture)$/i.test(k)))
 Object.assign(env,{PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1',GIT_TERMINAL_PROMPT:'0',GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:process.platform==='win32'?'NUL':'/dev/null'})
+// Reuse content downloads, never writable node_modules or Python environments.
+function cacheEnv27(){
+ const root=p.join(process.env.AINCRAD_TEST_ROOT||env.LOCALAPPDATA||env.LocalAppData||require('node:os').homedir(),'Aincrad','cache','packages-v1')
+ return {...env,npm_config_cache:p.join(root,'npm'),PIP_CACHE_DIR:p.join(root,'pip')}
+}
 async function command(cwd,cmd,args,signal,timeout=90000){
+ const install=args[0]==='-m'&&args[1]==='pip'&&args[2]==='install'||cmd==='npm'&&args[0]==='ci'||cmd==='cmd.exe'&&args[3]?.startsWith('npm.cmd ci ')
+ const childEnv=install?cacheEnv27():env
  signal?.throwIfAborted()
- try{const r=await exec(cmd,args,{cwd,signal,env,timeout,windowsHide:true,maxBuffer:2000000});return {code:0,...r}}
+ try{const r=await exec(cmd,args,{cwd,signal,env:childEnv,timeout,windowsHide:true,maxBuffer:2000000});return {code:0,...r}}
  catch(e){signal?.throwIfAborted();return {code:e.code||'timeout',stdout:e.stdout||'',stderr:e.stderr||e.message}}
 }
 async function git(cwd,...args){
@@ -207,4 +214,4 @@ async function develop({checkpoint,ctx,profile,models,backup,router,signal,invok
  bad.forEach((i,j)=>parts[i]=fixes[j])
  }
 }
-module.exports={align,develop,create,root,layout,prepare,install,suite,eligible,checked,git,command,change,env}
+module.exports={cacheEnv27,align,develop,create,root,layout,prepare,install,suite,eligible,checked,git,command,change,env}

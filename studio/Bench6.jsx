@@ -48,7 +48,8 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  })}
  function moved(i){
   delete tickets.current[i]
-  Slots(prev=>prev.filter(n=>n!==i));Slot(prev=>prev===i?-1:prev);Partner(prev=>prev===i?null:prev)
+  const fallback=slots.find(n=>n!==i&&n===partner)??slots.find(n=>n!==i)??-1
+  Slots(prev=>prev.filter(n=>n!==i));Slot(prev=>prev===i?fallback:prev);Partner(prev=>prev===i||prev===fallback?null:prev)
  }
  function drop13(ev){
   const token=ev.dataTransfer.getData('application/x-aincrad-terminal')
@@ -58,6 +59,7 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
    const i=[0,1,2,3].find(n=>!slots.includes(n))
    if(i==null)throw Error('请先腾出一个终端位置')
    const next=await call('take13',{id:w.id,slot:i,token})
+   if(split&&slot>=0&&slots.includes(slot))Partner(slot)
    history14.current[i]=next.history;tools.current[i]=next.tool;tickets.current[i]=next.token
    Exits(prev=>({...prev,[i]:undefined}));Slots(prev=>[...prev,i]);Slot(i)
   })
@@ -216,13 +218,16 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  <input aria-label="新分支名" placeholder="新分支名" value={branch} onChange={e=>Branch(e.target.value)}/><button disabled={busy||dirty||!branch.trim()} onClick={()=>manage('create11',{name:branch.trim()})}>创建</button></div>
  {!!slots.length&&<small>切换分支前请关闭当前副本的终端</small>}</>}
  {review&&<><small>{review.branch} · {review.count} 个文件 · <span className="plus">+{stats21.plus}</span> <span className="minus">−{stats21.minus}</span> · 仅提交到此副本</small>
- <div className="row"><small className="grow">差异块 · Alt + ↑ / ↓</small>
+ <div className="row"><select aria-label="跳到暂存文件" style={{maxWidth:'42%'}} value="" onChange={ev=>{
+  const node=diff22.current?.querySelector('[data-file27="'+ev.target.value+'"]')
+  if(node){node.focus();node.scrollIntoView({block:'start'})}
+ }}><option value="" disabled>跳到文件</option>{review.patch.split('\n').map((line,n)=>line.startsWith('diff --git ')?<option key={n} value={n}>{line.slice(11).split(' b/').pop()}</option>:null)}</select><small className="grow">差异块 · Alt + ↑ / ↓</small>
  {[[-1,'上一处'],[1,'下一处']].map(([step,label])=><button key={label} onClick={()=>{
  const last=diff22.current?.querySelector('[data-selected22]')
  if(last)last.focus()
  nextHunk22(step)
  }}>{label}</button>)}</div>
- <pre ref={diff22} tabIndex={0} onKeyDown={ev=>{if(ev.altKey&&['ArrowUp','ArrowDown'].includes(ev.key)){ev.preventDefault();ev.stopPropagation();nextHunk22(ev.key==='ArrowUp'?-1:1)}}}>{review.patch.split('\n').map((line,i)=><span key={i} {...(line.startsWith('@@ ')?{'data-hunk22':'',tabIndex:-1,onFocus:ev=>{diff22.current.querySelector('[data-selected22]')?.removeAttribute('data-selected22');ev.currentTarget.setAttribute('data-selected22','')}}:{})} className={line.startsWith('+')?'plus':line.startsWith('-')?'minus':''}>{line+'\n'}</span>)}</pre>
+ <pre ref={diff22} tabIndex={0} onKeyDown={ev=>{if(ev.altKey&&['ArrowUp','ArrowDown'].includes(ev.key)){ev.preventDefault();ev.stopPropagation();nextHunk22(ev.key==='ArrowUp'?-1:1)}}}>{review.patch.split('\n').map((line,i)=><span key={i} {...(line.startsWith('diff --git ')?{'data-file27':i,tabIndex:-1}:{})} {...(line.startsWith('@@ ')?{'data-hunk22':'',tabIndex:-1,onFocus:ev=>{diff22.current.querySelector('[data-selected22]')?.removeAttribute('data-selected22');ev.currentTarget.setAttribute('data-selected22','')}}:{})} className={line.startsWith('+')?'plus':line.startsWith('-')?'minus':''}>{line+'\n'}</span>)}</pre>
  <div className="row"><input aria-label="提交说明" placeholder="提交说明" value={message} maxLength={140} onChange={e=>Message(e.target.value)}/><button disabled={busy||dirty||!message.trim()} onClick={()=>manage('commit11',{message,token:review.token})}>本地提交</button><button onClick={()=>Review(null)}>取消</button></div></>}
  </div>}
  {!!status.count&&<div className="row" data-groups8="">{[['all','全部'],['staged','已暂存'],['working','工作区'],['conflict','冲突']].map(([k,label])=><button key={k} disabled={busy} data-group8={k} style={k==='all'?undefined:{'--portion':(100*status.counts[k]/Math.max(1,status.count))+'%'}} aria-pressed={status.group===k} className={status.group===k?'tint':''} onClick={()=>refreshGit(query,0,k)}>{label} {status.counts[k]}</button>)}</div>}
@@ -295,6 +300,8 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  </div></div>}</div>
 }
 function Terminal({captures,history14,id,slot,ticket,moved,active,visible,error,report}){
+ const moved27=useRef(moved)
+ React.useLayoutEffect(()=>{moved27.current=moved},[moved])
  const [trust,Trust]=useState(false)
  const host=useRef(),term=useRef()
  useEffect(()=>{
@@ -320,7 +327,7 @@ function Terminal({captures,history14,id,slot,ticket,moved,active,visible,error,
  async function poll(){
  const result=await send('drain',{withState:true})
  if(!alive||result===undefined)return
- if(result.moved){moved(slot);return}
+ if(result.moved){moved27.current(slot);return}
  const {data,done,code}=result
  if(done){report(code??'?');if(data)x.write(data);return}
  if(data)idle=0

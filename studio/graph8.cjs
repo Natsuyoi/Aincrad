@@ -18,6 +18,19 @@ function validate(jobs,paths){
  }
  return jobs
 }
+// Prioritize the longest remaining chain only after same-file locks are fixed.
+function order27(wave,jobs,done){
+ const depth=new Map()
+ function tail(id){
+  if(!depth.has(id)){
+   depth.set(id,0)
+   const dependents=jobs.filter(j=>!done[j.id]&&j.needs.includes(id))
+   depth.set(id,1+Math.max(0,...dependents.map(j=>tail(j.id))))
+  }
+  return depth.get(id)
+ }
+ return wave.sort((a,b)=>tail(b.id)-tail(a.id))
+}
 function edge25(jobs,done,locked,edit){
  const {from,to,expected,remove}=edit||{}
  const target=jobs.find(t=>t.id===to)
@@ -183,6 +196,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  }
  if(wave.length<ready.length)checkpoint()
  if(!wave.length)throw Error('没有就绪任务')
+ order27(wave,jobs,cp.done)
  for(const t of wave)locked25.add(t.id)
  if(wave.length<ready.length)publish()
  note('就绪队列',wave.map(t=>t.id+' ← '+(t.needs.join(',')||'起点')).join('\n'))
@@ -311,4 +325,4 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  cp.round++;checkpoint()
  }
 }
-module.exports={validate,merge,execute,edge25}
+module.exports={validate,merge,execute,edge25,order27}
