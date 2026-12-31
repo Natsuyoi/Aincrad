@@ -1,10 +1,12 @@
 import React,{useState,useEffect} from 'react'
-import {BookOpen,Users,Plus,Pin,Trash2,RefreshCw,Search} from 'lucide-react'
+import {BookOpen,Users,Plus,Pin,Pencil,Trash2,RefreshCw,Search} from 'lucide-react'
 const kb=v=>desk.call('kb18',v)
 export function Memory18({s,names,member,S,note,U,project,confirmOp,ask}){
  const [library,L]=useState(false),[pid,D]=useState(project||s.projects[0]?.id||'')
  const [query,Q]=useState(''),[draft,T]=useState(''),[busy,B]=useState(false),[message,M]=useState('')
  const [data,A]=useState({rows:[],count:0}),[page,G]=useState(0)
+ const [edit,Edit]=useState(null)
+ useEffect(()=>Edit(null),[member,library])
  const auto=!s.disabled18?.includes(member)
  const rows=library?data.rows:s.notes.filter(n=>n.member===member&&n.body.toLowerCase().includes(query.trim().toLowerCase()))
  useEffect(()=>{
@@ -19,6 +21,7 @@ export function Memory18({s,names,member,S,note,U,project,confirmOp,ask}){
   try{
    const result=await kb({op,project:pid,member,...v})
    if(op==='index'){reset();M('已索引 '+result+' 段 · '+s.projects.find(p=>p.id===pid)?.name)}
+   if(op==='correct'){Edit(null);M('已纠正并置顶，取消置顶后允许自动更新')}
    if(op==='share'){T('');reset()}
    if(op==='clear'||op==='remove')reset()
   }catch(e){M(e.message.split('Error: ').pop())}
@@ -44,10 +47,14 @@ export function Memory18({s,names,member,S,note,U,project,confirmOp,ask}){
  <label className="query18"><Search/><input data-query18="" placeholder={library?'检索文档和约定':'搜索个人记忆'} value={query} onChange={e=>{Q(e.target.value);G(0)}}/></label>
  {!rows.length&&<small>{query?'没有匹配的内容':library?'暂无项目知识':'暂无记忆'}</small>}
  {rows.map(n=><section key={n.id} data-result18="">
- <div className="row"><small className="grow">{library?n.source+(n.commit18?' · '+n.commit18.slice(0,7):''):n.kind?'自动 · '+n.kind:'手动'}</small>
+ <div className="row"><small className="grow">{library?n.source+(n.commit18?' · '+n.commit18.slice(0,7):''):n.kind==='已纠正'?'手动 · 已纠正':n.kind?'自动 · '+n.kind:'手动'}</small>
+ {!library&&<button title="纠正记忆" disabled={busy} onClick={()=>Edit({id:n.id,member,expected:n.body,body:n.body})}><Pencil/></button>}
  {!library&&<button title={n.pin?'取消置顶':'置顶'} className={n.pin?'tint':''} onClick={()=>act('pin',{id:n.id})}><Pin/></button>}
  <button title="移除" onClick={()=>confirmOp('移除此条内容？',()=>library?act('remove',{id:n.id}):desk.call('forget',n.id))}><Trash2/></button></div>
- {n.body.length>120?<details><summary>{n.body.slice(0,68).replace(/[|#*]/g,' ').trim()}…</summary><p>{n.body.split('\n').filter(x=>!/^\|[-:| ]+\|$/.test(x)).map(x=>x.replace(/^#+\s*/,'').replace(/^\||\|$/g,'').replaceAll('|',' · ')).join('\n')}</p></details>:<p>{n.body}</p>}</section>)}
+ {!library&&edit?.member===member&&edit?.id===n.id?<div>
+ <textarea aria-label="纠正记忆" maxLength={500} disabled={busy} value={edit.body} onChange={ev=>Edit({...edit,body:ev.target.value})}/>
+ <div className="row"><button disabled={busy||!edit.body.trim()||edit.body.trim()===edit.expected} onClick={()=>act('correct',edit)}>保存并置顶</button>
+ <button disabled={busy} onClick={()=>Edit(null)}>取消</button></div></div>:n.body.length>120?<details><summary>{n.body.slice(0,68).replace(/[|#*]/g,' ').trim()}…</summary><p>{n.body.split('\n').filter(x=>!/^\|[-:| ]+\|$/.test(x)).map(x=>x.replace(/^#+\s*/,'').replace(/^\||\|$/g,'').replaceAll('|',' · ')).join('\n')}</p></details>:<p>{n.body}</p>}</section>)}
  {library&&!query&&data.count>40&&<div className="row"><button disabled={!page} onClick={()=>G(page-1)}>上一页</button><button disabled={40*(page+1)>=data.count} onClick={()=>G(page+1)}>下一页</button></div>}
  </>}
  </div>

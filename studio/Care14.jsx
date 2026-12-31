@@ -43,6 +43,8 @@ export function Care14({state,resting,running,done,floating=true,onDraft}){
    if(document.hidden||document.activeElement?.matches('textarea,input,[contenteditable=true]')){dismiss();return}
    const now=Date.now()
    if(expires&&now>=expires){missed();return}
+   // In work mode, leave the user alone while jobs are running.
+   if(running&&c.mode16==='工作'){since=now;return}
    if(now<Number(localStorage.getItem(cool))||now-since<c.pace*60000||now-Number(localStorage.getItem('care14.last'))<c.pace*60000||quiet14(settings14()))return
    const day=new Date(now).toDateString()
    const key='care15.count'

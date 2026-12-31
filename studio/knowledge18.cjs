@@ -123,6 +123,18 @@ function create(db,refresh,valid){
   const {op,member,project:pid,id}=v,p=pid&&project(pid)
   let result
   if(op==='auto'&&valid(member))run('INSERT OR REPLACE INTO auto18 VALUES(?,?)',member,+!!v.enabled)
+  else if(op==='correct'&&valid(member)){
+   const body=typeof v.body==='string'?v.body.trim():''
+   if(!body||body.length>500||unsafe.test(body))throw Error('请检查长度或敏感信息')
+   transaction(()=>{
+    const old=all('SELECT body FROM notes WHERE member=? AND id=?',member,id)[0]
+    if(!old||old.body!==v.expected)throw Error('记忆已变化，请重新打开')
+    if(all('SELECT id FROM notes WHERE member=? AND body=? AND id<>?',member,body,id).length)throw Error('相同记忆已存在')
+    run('UPDATE notes SET body=? WHERE id=? AND member=?',body,id,member)
+    // Keep the slot to protect the correction from subsequent auto capture.
+    run("INSERT INTO meta18(id,member,kind,pin,at) VALUES(?,?,'已纠正',1,?) ON CONFLICT(id) DO UPDATE SET kind='已纠正',pin=1,at=excluded.at",id,member,Date.now())
+   })
+  }
   else if(op==='pin')run("INSERT INTO meta18(id,member,pin,at) SELECT id,member,1,? FROM notes WHERE id=? ON CONFLICT(id) DO UPDATE SET pin=1-pin",Date.now(),id)
   else if(op==='index'&&p)result=await index(p)
   else if(op==='share'&&p){
