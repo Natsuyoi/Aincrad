@@ -7,6 +7,18 @@ function repair31(current,next,history=[]){
  if(!next.trim()||next===current||history.includes(digest(next)))throw Error('修订无变化或退回已失败版本，请换一种修复方式')
  return next
 }
+function dispatch32(jobs,done,locked,a){
+ const t=jobs.find(x=>x.id===a?.id)
+ if(!t||done[t.id]||locked.has(t.id))throw Error('任务已派发或不存在')
+ if(a.rev!==(t.rev32||0))throw Error('任务设置已更新，请刷新')
+ const next={...t,rev32:(t.rev32||0)+1}
+ if(a.field==='model'&&[0,1].includes(a.value))next.model=a.value
+ else if(a.field==='priority'&&[-1,0,1].includes(a.value))next.priority32=a.value
+ else if(a.field==='hold'&&typeof a.value==='boolean')next.hold32=a.value
+ else throw Error('无效的调度选项')
+ return next
+}
+function clean32(t){for(const k of ['manual25','hold32','rev32','priority32','members32'])delete t[k]}
 function validate(jobs,paths){
  if(!Array.isArray(jobs)||!jobs.length||jobs.length>8)throw Error('任务数应为 1–8')
  const ids=new Set()
@@ -38,7 +50,7 @@ function order27(wave,jobs,done){
  // Recompute at each dispatch, after same-file serialization. Stable ties.
  const unlock=id=>jobs.filter(t=>!done[t.id]&&t.needs.includes(id)&&
   t.needs.every(k=>k===id||done[k])).length
- return wave.sort((a,b)=>tail(b.id)-tail(a.id)||unlock(b.id)-unlock(a.id))
+ return wave.sort((a,b)=>(b.priority32||0)-(a.priority32||0)||tail(b.id)-tail(a.id)||unlock(b.id)-unlock(a.id))
 }
 function edge25(jobs,done,locked,edit){
  const {from,to,expected,remove}=edit||{}
@@ -72,7 +84,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(await git(dir,'rev-parse','HEAD').then(x=>x.trim())!==commit)throw Error('工作区 HEAD 已更改')
  if(!cp.plan){
  await fixture.locate(dir,ask,models[0],note)
- cp.plan=fixture.getPlan();for(const t of cp.plan.jobs)delete t.manual25;cp.done={};cp.integrated={};cp.round=0
+ cp.plan=fixture.getPlan();for(const t of cp.plan.jobs)clean32(t);cp.done={};cp.integrated={};cp.round=0
  checkpoint()
  }else{fixture.restore(dir,cp.plan);note('断点恢复','复用 '+Object.keys(cp.done).length+' 项成果，校验版本与文件摘要')}
  const jobs=cp.plan.jobs,paths=[...new Set(jobs.map(j=>j.file))]
@@ -88,7 +100,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  const r=cp.done[t.id]
  if(!/^[a-f0-9]{40,64}$/.test(r.sha)||!/^worker-[a-f0-9-]{10}$/.test(r.worker)||digest(await git(mirror,'show',r.sha+':'+t.file))!==r.hash)throw Error('子任务提交失效，已停止')
  }
- const publish=()=>note('任务图',JSON.stringify(jobs))
+ const publish=()=>note('任务图',JSON.stringify(jobs.map(t=>({...t,members32:models.slice(0,2)}))))
  publish()
  const format='仅输出 JSON {"edits":[{"old":"当前文件中唯一、精确的片段","new":"替换内容"}]}。不使用代码围栏。所有 edits 对照同一份原始文件，不重叠；遇到重复可附加 line（从 1 开始，old 必须从行首精确匹配）。不写省略号。'
  const pool=async(items,fn)=>{
@@ -138,8 +150,15 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  cp.pending??=[];cp.applied??=[]
  let paused=false
  const locked25=new Set()
- if(!cp.merged&&jobs.length<8)accept((text,mode,anchor)=>{
+ const handle32=(text,mode,anchor)=>{
  signal.throwIfAborted()
+ if(mode==='dispatch32'){
+  const next=dispatch32(jobs,cp.done,locked25,anchor)
+  const index=jobs.findIndex(t=>t.id===next.id),old=jobs[index]
+  jobs[index]=next
+  try{checkpoint()}catch(err){jobs[index]=old;throw err}
+  publish();note('调度调整',next.id+' · '+anchor.field+' → '+anchor.value);return true
+ }
  if(mode==='edge25'){
   const next=edge25(jobs,cp.done,locked25,anchor)
   const index=jobs.findIndex(t=>t.id===next.id),old=jobs[index]
@@ -165,9 +184,10 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(cp.pending.includes(text)||cp.applied.includes(text))throw Error('已收到相同要求')
  if(cp.pending.length>=1||jobs.length+cp.pending.length>=8)throw Error('任务达到上限')
  cp.pending.push(text);checkpoint();note('追加需求',text);return true
- })
+ }
+ if(!cp.merged)accept(handle32)
  while(true){
- const waitPause=async()=>{while(paused){signal.throwIfAborted();await new Promise(r=>setTimeout(r,150))}}
+ const waitPause=async()=>{signal.throwIfAborted();while(paused){signal.throwIfAborted();await new Promise(r=>setTimeout(r,150))}}
  await waitPause()
  if((!cp.expanded||cp.pending.length)&&Object.keys(cp.done).length){
  const batch=cp.pending.slice()
@@ -184,14 +204,14 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(read(dir,j.file)!==b)throw Error('扩展文件已变化')
  paths.push(j.file);orig[j.file]=b
  }
- for(const t of add)delete t.manual25
+ for(const t of add)clean32(t)
  jobs.push(...add);cp.expanded=true
  if(batch.length){
  cp.applied.push(...cp.pending.splice(0,batch.length))
  goal+='\n追加要求：'+batch.join('\n')
  note('追加已编排',add.map(j=>j.id).join(' · '))
  }
- if(jobs.length>=8)accept(null)
+ accept(handle32)
  checkpoint();publish()
  if(cp.pending.length)continue
  }
@@ -199,7 +219,10 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(cp.pending.length&&Object.keys(cp.done).length)continue
  if(jobs.every(j=>cp.done[j.id])){accept(null);break}
  // A single writer per file per wave. Chain sibling edits before checkpointing.
- const ready=jobs.filter(j=>!cp.done[j.id]&&j.needs.every(k=>cp.done[k]))
+ const pending32=jobs.filter(j=>!cp.done[j.id]&&j.needs.every(k=>cp.done[k]))
+ const ready=pending32.filter(j=>!j.hold32)
+ if(!ready.length&&pending32.length){await require('node:timers/promises').setTimeout(200,undefined,{signal});continue}
+ ready.sort((a,b)=>(b.priority32||0)-(a.priority32||0))
  const writers=new Map(),wave=[]
  for(const job of ready){
   const owner=writers.get(job.file)
@@ -211,7 +234,8 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(wave.length<ready.length)checkpoint()
  if(!wave.length)throw Error('没有就绪任务')
  order27(wave,jobs,cp.done)
- if(wave.length>1)note('派发顺序',wave.map(t=>t.id).join(' → ')+' · 优先长依赖链，再比较直接解锁数')
+ wave.splice(2)
+ if(wave.length>1)note('派发顺序',wave.map(t=>t.id).join(' → ')+' · 优先级 → 依赖链 → 解锁数')
  for(const t of wave)locked25.add(t.id)
  if(wave.length<ready.length)publish()
  note('就绪队列',wave.map(t=>t.id+' ← '+(t.needs.join(',')||'起点')).join('\n'))
@@ -349,4 +373,4 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  cp.round++;checkpoint()
  }
 }
-module.exports={repair31,validate,merge,execute,edge25,order27}
+module.exports={dispatch32,repair31,validate,merge,execute,edge25,order27}

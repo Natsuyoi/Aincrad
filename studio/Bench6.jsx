@@ -55,6 +55,8 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
  const drag=useRef(null),tickets=useRef({}),captures=useRef({}),history14=useRef({})
  const [history,History]=useState(null)
+ const [log32,Log32]=useState(''),[part32,Part32]=useState(null),[find32,Find32]=useState('')
+ useEffect(()=>{Log32('');Part32(null);Find32('')},[w?.id,status])
  const [merge,Merge]=useState(null)
  const [which30,Which30]=useState(0),[undo30,Undo30]=useState(null)
  const parts30=React.useMemo(()=>merge&&doc?.file===merge.file?conflicts30(text):[],[text,merge,doc?.file])
@@ -181,7 +183,7 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  async function inspect24(mode){
   if(checking24)return
   check24(true)
-  try{report24(await window.desk.call('cache24',mode))}catch(error){E(error.message)}finally{check24(false)}
+  try{report24({...await window.desk.call('cache24',mode),copies:await call('inventory32',{})})}catch(error){E(error.message)}finally{check24(false)}
  }
  const failed21=slots.filter(i=>typeof exits[i]==='number'&&exits[i]!==0)
  const side=split&&slot>=0?(others.includes(partner)?partner:others.find(i=>exits[i]==null)??others[0]):undefined
@@ -299,7 +301,10 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  {status&&<section data-git-panel="" aria-label="Git 本地变更" className="gitPanel21">
  <div className="row"><strong>本地变更 · {status.count}</strong><div className="grow"/><button disabled={busy} onClick={()=>refreshGit(query,status.filter===query?status.page:0)}>刷新</button><button title={w.dir} data-copy7="" onClick={()=>navigator.clipboard.writeText(w.dir).catch(()=>E('无法复制当前工作树路径'))}>复制路径</button><button onClick={()=>setStatus(null)}>关闭</button></div>
  <button disabled={busy} data-history13="" aria-expanded={!!history} onClick={()=>history?History(null):job(async()=>History(await call('history13',{id:w.id})))}>{history?'收起历史':'提交历史'} · {status.label}</button>
- {history&&<ol className="history13">{history.map(([sha,date,title])=><li key={sha}><code>{sha}</code><span className="clip" title={title}>{title}</span><small>{date}</small></li>)}</ol>}
+ <button disabled={busy} onClick={()=>log32?Log32(''):job(async()=>Log32(await call('graph32',{id:w.id})))}>分支图 · 最近 50 条</button>
+ {log32&&<pre className="graph32">{log32}</pre>}
+ {history&&<input aria-label="筛选提交" placeholder="哈希、日期或提交说明" value={find32} onChange={ev=>Find32(ev.target.value)}/>}
+ {history&&<ol className="history13">{history.filter(x=>x.join(" ").toLowerCase().includes(find32.toLowerCase())).map(([sha,date,title])=><li key={sha}><code>{sha}</code><span className="clip" title={title}>{title}</span><small>{date}</small></li>)}</ol>}
  {!target.task&&<div className="git11">
  <div className="row"><button disabled={busy||dirty} data-popup11="" onClick={()=>job(()=>window.desk.call('window16',{project:target.project,lane:target.lane??0}))}>另窗打开</button>
  <button data-branches11=""  disabled={busy||dirty} onClick={()=>branches?Branches(null):manage('branches11')}>{branches?'收起分支':'本地分支'}</button>
@@ -343,7 +348,9 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  {!!status.count&&<form className="row gitFind5" onSubmit={e=>{e.preventDefault();refreshGit()}}><input className="grow" aria-label="筛选变更路径" placeholder="按路径筛选全部变更" value={query} maxLength={128} onChange={e=>Query(e.target.value)}/><button disabled={busy}>筛选</button>{(query||status.filter)&&<button type="button" disabled={busy} onClick={()=>refreshGit('')}>清除</button>}</form>}
  {status.filter&&<small data-matched5="">匹配 {status.matched} 项</small>}
  {!status.count&&<p>工作树干净</p>}
- {status.items.map(row=><div className="gitFile21" key={row.file}><code data-kind10={row.conflict?'conflict':row.code==='??'?'new':row.code[0]===' '?'working':row.code[1]===' '?'staged':'mixed'} title={row.code}>{row.conflict?'冲突':row.code==='??'?'未跟踪':row.code[0]===' '?'未暂存':row.code[1]===' '?'已暂存':'两处修改'}</code><span title={row.file}>{row.file}</span>{row.allowed&&row.conflict&&!target.task&&<button data-conflict13="" disabled={dirty||busy} onClick={()=>conflict13(row.file)}>处理冲突</button>}{w.files.includes(row.file)&&!row.code.includes('D')&&<button disabled={busy} data-open-change={row.file} onClick={()=>{setStatus(null);read(row.file)}}>打开</button>}{!target.task&&row.allowed&&!row.conflict&&row.code[1]!==' '&&!row.code.includes('D')&&<button disabled={busy||dirty} onClick={()=>manage('stage11',{file:row.file})}>暂存</button>}{row.allowed&&row.code!=='??'&&<button disabled={busy} data-diff-file={row.file} onClick={()=>{setStatus(null);action('diff',row.file)}}>差异</button>}{row.allowed&&!row.conflict&&row.code!=='??'&&row.code[0]!==' '&&row.code[1]!==' '&&<><button disabled={busy} data-index21="" onClick={()=>{setStatus(null);action('diff',row.file,'index')}}>暂存区</button><button disabled={busy} data-working21="" onClick={()=>{setStatus(null);action('diff',row.file,'worktree')}}>工作区</button></>}</div>)}
+  {part32&&<details open className="parts32"><summary>{part32.file} · {part32.parts.length} 处</summary>
+ {part32.parts.map((part,index)=><section key={index}><button disabled={busy||dirty} onClick={()=>manage('hunks32',{file:part32.file,token:part32.token,index})}>仅暂存第 {index+1} 处</button><pre>{part}</pre></section>)}</details>}
+ {status.items.map(row=><div className="gitFile21" key={row.file}><code data-kind10={row.conflict?'conflict':row.code==='??'?'new':row.code[0]===' '?'working':row.code[1]===' '?'staged':'mixed'} title={row.code}>{row.conflict?'冲突':row.code==='??'?'未跟踪':row.code[0]===' '?'未暂存':row.code[1]===' '?'已暂存':'两处修改'}</code><span title={row.file}>{row.file}</span>{row.allowed&&row.conflict&&!target.task&&<button data-conflict13="" disabled={dirty||busy} onClick={()=>conflict13(row.file)}>处理冲突</button>}{w.files.includes(row.file)&&!row.code.includes('D')&&<button disabled={busy} data-open-change={row.file} onClick={()=>{setStatus(null);read(row.file)}}>打开</button>}{!target.task&&row.allowed&&!row.conflict&&row.code[1]!==' '&&!row.code.includes('D')&&<button disabled={busy||dirty} onClick={()=>manage('stage11',{file:row.file})}>暂存</button>}{row.allowed&&!row.conflict&&!target.task&&row.code[1]==='M'&&<button disabled={dirty||busy} onClick={()=>job(async()=>Part32(await call('hunks32',{id:w.id,file:row.file})))}>分块</button>}{row.allowed&&row.code!=='??'&&<button disabled={busy} data-diff-file={row.file} onClick={()=>{setStatus(null);action('diff',row.file)}}>差异</button>}{row.allowed&&!row.conflict&&row.code!=='??'&&row.code[0]!==' '&&row.code[1]!==' '&&<><button disabled={busy} data-index21="" onClick={()=>{setStatus(null);action('diff',row.file,'index')}}>暂存区</button><button disabled={busy} data-working21="" onClick={()=>{setStatus(null);action('diff',row.file,'worktree')}}>工作区</button></>}</div>)}
  </section>}<div className="grow"/>
   {w&&<><button className={show?'tint':''} data-live10="" disabled={loading} onClick={preview}><Globe/>{loading?'正在启动…':show?'隐藏预览':url?'查看预览':'实时预览'}</button><button disabled={busy||!!url||loading} onClick={()=>action('install')}>安装依赖</button><button disabled={busy||!!url} onClick={()=>action('test')}><FlaskConical/>测试</button><button onClick={()=>action('diff')}><GitCompare/>差异</button></>}
  <button data-min11="" onClick={minimize}><PanelBottom/>收起</button><button onClick={()=>{if(safe())close()}}>关闭</button></header>
@@ -355,8 +362,11 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  <button disabled={busy} onClick={()=>refreshGit('')}>{status?.counts?.conflict?'处理冲突 · '+status.counts.conflict:stale?'核对外部更新':'查看变更'} · {w.head}</button>
  {url&&<button disabled={loading} onClick={preview}>{show?'隐藏':'恢复'}预览</button>}
  {[...failed21,...slots.filter(i=>!failed21.includes(i))].map(i=><button key={i} aria-pressed={slot===i} onClick={()=>Slot(i)}>终端 {i+1} · {exits[i]==null?'运行中':'退出 '+exits[i]}</button>)}
- <button disabled={checking24} data-cache24="" onClick={()=>inspect24('read')}>资源 · {checking24?'检查中…':'刷新'}</button>
+ <button disabled={checking24} data-cache24="" onClick={()=>inspect24('read')}>资源与清理 · {checking24?'检查中…':'刷新'}</button>
  {resources24&&<div className="cache24"><small>全局 · {resources24.jobs} 个任务<br/>可用内存 {(resources24.free/1024).toFixed(1)} GiB{resources24.diskMiB!=null&&<><br/>数据盘剩余 {(resources24.diskMiB/1024).toFixed(1)} GiB</>}</small>
+ <details><summary>历史副本 · {resources24.copies.length}</summary>
+ <small>仅统计编译产物，不自动删除使用中的版本、依赖或个人数据。</small>
+ {resources24.copies.map(x=><div key={x.name}>{x.name} · {(x.bytes/1048576).toFixed(1)} MiB</div>)}</details>
  <button disabled={checking24||resources24.jobs>0||!resources24.bytes} title="仅清理全局 HTTP 缓存，需二次确认" onClick={()=>inspect24('clear')}>清理网页缓存 · {(resources24.bytes/1048576).toFixed(1)} MiB</button></div>}
  </details>
  {Object.entries(group).map(([dir,files])=><details open key={dir}><summary>{dir}</summary>{files.map(f=><button disabled={busy} key={f} title={f} className={doc?.file===f?'tint':''} onClick={()=>read(f)}>{f.split('/').at(-1)}</button>)}</details>)}</section>

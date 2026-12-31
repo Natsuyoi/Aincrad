@@ -20,13 +20,13 @@ export function Hub19({s,names,confirmOp}){
  async function send(v){
   B(true);E('')
   try{const result=await desk.call('hub19',v)
-   if(v.op==='install')go('edit',result)
+   if(v.op==='install'||v.op==='update32')go('edit',result)
    else go('installed')
   }catch(e){E(e.message.split('Error: ').pop())}finally{B(false)}
  }
  return <section className="hub19">
  {id?<><button onClick={()=>go('installed')}><ChevronLeft/>已安装</button>
- {item?<Editor key={id} {...{s,names,item,busy,send,confirmOp}}/>:<small>正在读取扩展…</small>}</>:<>
+ {item?<Editor key={id+item.rev} {...{s,names,item,busy,send,confirmOp}}/>:<small>正在读取扩展…</small>}</>:<>
  <div className="switch18">{[['installed','已安装'],['store','添加'],['log','审批记录']].map(([key,title])=><button key={key} data-page19={key} className={key===mode?'selected':''} onClick={()=>go(key)}>{title}</button>)}</div>
  {mode==='installed'&&<>
  {!items.length?<div className="empty19"><Box size={26}/><strong>连接你的第一个工具</strong><small>从项目分析或一项技能开始。新安装的扩展默认关闭。</small><button className="tint" onClick={()=>go('store')}><Plus/>添加扩展</button></div>:<>
@@ -62,10 +62,13 @@ export function Hub19({s,names,confirmOp}){
  </section>
 }
 function Editor({s,names,item,busy,send,confirmOp}){
- const [v,set]=useState(item)
+ const [v,set]=useState(item),[body32,Body32]=useState('')
  const update=patch=>set({...v,...patch})
  return <>
- <strong>{v.name}</strong><small>{v.url||v.description||types[v.kind]}</small>
+ <strong>{v.name}</strong>
+ <details><summary>{v.kind==='skill'?'更新技能':'刷新工具清单'}{v.updated32?' · '+new Date(v.updated32).toLocaleDateString():''}</summary>
+ {v.kind==='skill'&&<textarea aria-label="新版技能" placeholder="粘贴同名技能的新版本" value={body32} onChange={e=>Body32(e.target.value)}/>}
+ <button disabled={busy||v.kind==='skill'&&!body32.trim()} onClick={()=>confirmOp('更新后将停用扩展并清空授权，需重新审核。',()=>send({op:'update32',id:v.id,rev:v.rev,text:body32}))}>更新并重审权限</button></details><small>{v.url||v.description||types[v.kind]}</small>
  {v.tools?.map(t=><details key={t.name}><summary>{t.name}</summary><small>{t.description}</small></details>)}
  <label className="row"><span className="grow">启用扩展</span><input data-enable19="" type="checkbox" checked={v.enabled} onChange={e=>update({enabled:e.target.checked})}/></label>
  <small>允许选择的成员</small><div className="members19">{Object.entries(names).map(([id,n])=><button key={id} data-person19={id} className={v.members.includes(id)?'tint':''} onClick={()=>update({members:v.members.includes(id)?v.members.filter(x=>x!==id):[...v.members,id]})}>{n}</button>)}</div>

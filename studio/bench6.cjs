@@ -8,6 +8,34 @@ function offer13(shells,key,id,t){
  t.ticket=token;tickets13.set(token,{shells,key,id,t})
  return {token,tool:t.tool,pid:t.child.pid}
 }
+async function hunks32(dir,v,consent){
+ const file=v.file
+ if(!eligible(file)||/[\r\n]/.test(file))throw Error('不支持的文件')
+ async function load(){
+  checked(dir,file)
+  const raw=await git(dir,'--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color','--no-renames','--src-prefix=a/','--dst-prefix=b/','--diff-filter=M','--',file)
+  if(raw.length>180000||raw.includes('\ufffd')||raw.includes('\0')||/^old mode /m.test(raw))throw Error('仅支持常规 UTF-8 文本修改')
+  const [header,...parts]=raw.split(/(?=^@@ -)/m)
+  if(!parts.length||!header.startsWith('diff --git ')||/^diff --git /m.test(header.slice(1)))throw Error('没有可拆分的文本修改')
+  return {header,parts,token:hash(file+'\0'+raw)}
+ }
+ const data=await load()
+ if(v.index===undefined)return {file,parts:data.parts,token:data.token}
+ if(!Number.isInteger(v.index)||!data.parts[v.index]||v.token!==data.token)throw Error('差异已变化，请刷新')
+ await consent(dir,'仅暂存 '+file+' 的第 '+(v.index+1)+' 处修改？')
+ if((await load()).token!==data.token)throw Error('差异已变化，请刷新')
+ const tmp=fs.mkdtempSync(p.join(require('os').tmpdir(),'aincrad-stage-'))
+ const patch=p.join(tmp,'part.diff')
+ try{
+  fs.writeFileSync(patch,data.header+data.parts[v.index],{flag:'wx',mode:0o600})
+  await git(dir,'apply','--cached','--check','--whitespace=nowarn',patch)
+  await git(dir,'apply','--cached','--whitespace=nowarn',patch)
+  return true
+ }finally{fs.rmSync(patch,{force:true});fs.rmdirSync(tmp)}
+}
+async function graph32(dir){
+ return git(dir,'--no-pager','log','--graph','--oneline','--no-color','--decorate=short','--date-order','-50','--branches','HEAD','--')
+}
 module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,terminalSafe,closingTerminals=new Set()}){
  const managed=new Set()
  const opened=new Set(),shells=new Map(),views=new Map()
@@ -55,6 +83,26 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  }
  return async function handle(action,v){
  let id=v.id
+ if(action==='inventory32'){
+  const parent=p.dirname(__dirname)
+  if(!/^studio(?:-21p\w+)?$/i.test(p.basename(__dirname))||!fs.existsSync(p.join(parent,'evidence-21')))return []
+  const rows=[]
+  for(const ent of await fs.promises.readdir(parent,{withFileTypes:true})){
+   if(!ent.isDirectory()||ent.isSymbolicLink()||!/^studio-21p\d+[a-z0-9]*$/i.test(ent.name)||ent.name===p.basename(__dirname))continue
+   const dir=p.join(parent,ent.name)
+   try{
+    const out=p.join(dir,'out')
+    if(await fs.promises.realpath(out)!==out)continue
+    let bytes=0
+    for(const name of ['ui.js','main.cjs','ui.css','guard7.cjs']){
+     const s=await fs.promises.lstat(p.join(out,name))
+     if(s.isFile())bytes+=s.size
+    }
+    rows.push({name:ent.name,bytes})
+   }catch{}
+  }
+  return rows.sort((a,b)=>b.name.localeCompare(a.name,undefined,{numeric:true}))
+ }
  if(action==='open'){
  if(v.task){
  const row=all("SELECT trace FROM tasks WHERE id=? AND status NOT IN ('ready','dispatched')",v.task)[0]
@@ -221,6 +269,11 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  return
  }
  return lockTree(dir,undefined,async()=>{
+ if(action==='graph32')return graph32(dir)
+ if(action==='hunks32'){
+  if(!managed.has(id))throw Error('交付工作树只允许审阅')
+  return hunks32(dir,v,consent)
+ }
  if(action==='history13'){
   const log=await git(dir,'--no-pager','log','-14','--date=short','--format=%h%x09%ad%x09%s')
   return log.trim().split('\n').map(line=>line.split('\t').slice(0,3))
@@ -321,3 +374,5 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  })
  }
 }
+
+module.exports.hunks32=hunks32;module.exports.graph32=graph32

@@ -79,6 +79,23 @@ function create({db,refresh,normalize,valid}){
   }
   const item=get(v.id)
   if(!item||item.rev!==v.rev)throw Error('扩展已变化，请刷新')
+  if(v.op==='update32'){
+   let next
+   if(item.kind==='skill'){
+    if(typeof v.text!=='string'||!v.text.trim()||v.text.length>5000||sensitive.test(v.text))throw Error('请检查技能内容')
+    const skill=legacy().parseSkill(v.text)
+    if(skill.name!==item.name)throw Error('更新必须保留技能名称')
+    next={...item,...skill}
+   }else{
+    const url=item.kind==='http'?endpoint(item.url):''
+    const tools=await connect(url,new AbortController().signal,normalize,t=>catalog(t,!url))
+    if(JSON.stringify(tools).length>18000||sensitive.test(JSON.stringify(tools)))throw Error('清单过大或含敏感信息')
+    next={...item,tools}
+   }
+   if(get(item.id)?.rev!==item.rev)throw Error('扩展已变化，请刷新')
+   write({...next,id:item.id,kind:item.kind,enabled:false,members:[],project:'',updated32:Date.now()})
+   return item.id
+  }
   if(v.op==='remove'){
    db.prepare('DELETE FROM hub19 WHERE id=?').run(item.id)
    for(const q of [...queue.values()])if(q.ids.includes(item.id))q.finish(false)

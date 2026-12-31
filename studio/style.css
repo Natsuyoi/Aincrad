@@ -618,3 +618,8 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .board30 button[draggable=true]{cursor:grab}
 
 .progress8 .job22:focus,.progress8 .board30 button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;scroll-margin:12px}
+
+.dispatch32{display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:6px 0}
+.dispatch32 button[aria-pressed=true]{background:var(--tint);color:var(--ink)}
+.gitPanel21 .graph32,.gitPanel21 .parts32 pre{max-height:220px;white-space:pre;overflow:auto;padding:10px;background:var(--side);font:12px/1.6 Consolas,monospace;user-select:text}
+.cache24 details{max-height:165px;overflow:auto;font-size:12px}
