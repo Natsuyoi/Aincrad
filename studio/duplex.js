@@ -3,6 +3,12 @@ import {watchDictationSilence} from '../src/shared/speech/dictation/dictation-si
 import {rewrite} from './wordsB1'
 
 // A single continuous, echo-cancelled capture feeds both segmentation and interruption.
+export function samePending(first,next){
+ const clean=s=>s.trim().replace(/^(?:嗯|呃)[，,、]\s*/u,'').replace(/[。！？!?，,]+$/u,'').replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu,'$1')
+ if(first===next)return true
+ const a=clean(first)
+ return a.length>=4&&a===clean(next)&&/[\u3400-\u9fff]/u.test(a)
+}
 export function duplex({phase,note,heard,end,terms=[]}){
  let lastMeter=0,dead=false,stream,ctx,node,input,output,revision=0,chain=Promise.resolve(),watch,clock,last=performance.now()
  const prefs14=()=>{try{return JSON.parse(localStorage.getItem('asuna.care14')||'{}')}catch{return {}}}
@@ -75,7 +81,7 @@ export function duplex({phase,note,heard,end,terms=[]}){
   while(current(id)&&(queued.length||frames.length)){
    if(frames.length){await new Promise(resolve=>{finishCapture=resolve});continue}
    const extra=await desk.call('decodePCM',queued.shift()).catch(()=>'')
-   if(!extra?.trim()||/^(?:嗯+|呃+|啊+)[。！？…]*$/.test(extra.trim())||(!next&&rewrite(extra,terms).trim()===text))continue
+   if(!extra?.trim()||/^(?:嗯+|呃+|啊+)[。！？…]*$/.test(extra.trim())||samePending(next||text,rewrite(extra,terms).trim()))continue
    if(/^(请)?(结束对话|停止对话|退出对话|再见)[。！.!？?]*$/.test(extra.trim())){next=extra.trim();queued.length=0;break}
    next=(next+' '+extra.trim()).trim()
    if(next.length>=1000)break

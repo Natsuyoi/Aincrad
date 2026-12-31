@@ -732,7 +732,17 @@ app.whenReady().then(async()=>{
   app.exit(0)
  }
 }).catch(e=>{console.error(e);if(!closingTerminals.size&&!windows.size)app.exit(1);else{failedExit=true;app.quit()}})
-app.once('before-quit',()=>{tray24?.destroy();localPet.stop();remote23.stop()})
+app.once('before-quit',()=>{tray24?.destroy();localPet.stop();remote23.stop()
+ const drained=localPet.drain15()
+ if(drained){
+  closingTerminals.add(drained)
+  drained.then(ok=>{
+   if(test)console.log('ASR child close',ok)
+   if(!ok&&test)failedExit=true
+   closingTerminals.delete(drained)
+  })
+ }
+ })
 app.on('window-all-closed',()=>app.quit())
 let finishing=false,failedExit=false
 app.on('will-quit',e=>{
@@ -741,7 +751,7 @@ app.on('will-quit',e=>{
   e.preventDefault()
   if(!finishing){
    finishing=true
-   Promise.allSettled([...closingTerminals]).then(()=>{finishing=false;app.quit()})
+   Promise.allSettled([...closingTerminals]).then(()=>setImmediate(()=>{finishing=false;app.quit()}))
   }
   return
  }

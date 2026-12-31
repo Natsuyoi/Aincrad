@@ -27,9 +27,25 @@ function run(owner,mode,text='',signal){
  if(err)return reject(Error('请检查 Windows 中文语音组件与设备权限'))
  resolve(Buffer.from(out.trim(),'base64'))
  })
+ trackExit15(child)
  jobs.set(lane,job);signal?.addEventListener('abort',job.cancel,{once:true});child.stdin.on('error',()=>{});child.stdin.end(Buffer.from(text).toString('base64')+'\n')
  })
 }
 module.exports={stop,microphones:async()=>[],listen:async(owner,fixture)=>(await run(owner,fixture?'fixture':'listen')).toString('utf8'),speak:(owner,text,signal)=>run(owner,'speak',text,signal)}
 
 module.exports.decode=async(owner,pcm)=>(await run(owner,'pcm',pcm)).toString('utf8')
+
+// A killed child can still own pending Windows pipe completions until close.
+const children15=new Set()
+function trackExit15(child){
+ const closed=new Promise(resolve=>child.once('close',resolve))
+ children15.add(closed)
+ closed.then(()=>children15.delete(closed))
+}
+module.exports.drain15=()=>{
+ if(!children15.size)return null
+ return new Promise(resolve=>{
+  const timeout=setTimeout(()=>resolve(false),4500)
+  Promise.all([...children15]).then(()=>{clearTimeout(timeout);setImmediate(()=>resolve(true))})
+ })
+}
