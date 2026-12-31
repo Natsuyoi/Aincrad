@@ -352,7 +352,7 @@ async function handle(op,v,internal=false,owner=win){
  if(op==='petSummary')return summary24()
  if(op==='petRead'){
   const state=summary24()
-  return localPet.speak(owner,state.running?'工作台还有任务正在执行。':state.completed?'工作台任务已完成，请查收。':'工作台目前空闲。')
+  return localPet.announce(owner,state)
  }
  if(op==='barge'||op==='heardReply'||op==='decodePCM'){
   if(dialogue?.owner!==owner)throw Error('未开启对话')

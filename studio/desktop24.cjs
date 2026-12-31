@@ -1,6 +1,23 @@
 const {execFile}=require('node:child_process'),path=require('node:path')
 const jobs=new Map()
+// Only the three built-in dashboard announcements qualify. Never cache chat or PCM.
+let notices=new WeakMap()
+const statusLines=['工作台目前空闲。','工作台还有任务正在执行。','工作台任务已完成，请查收。']
+async function announce(owner,state){
+ const index=state.running?1:state.completed?2:0
+ if(jobs.has('voice'))throw Error('语音正在使用')
+ let slots=notices.get(owner)
+ if(!slots){slots=[];notices.set(owner,slots)}
+ const hit=slots[index]
+ if(hit&&performance.now()<hit.until)return Buffer.from(hit.wav)
+ const wav=await run(owner,'speak',statusLines[index])
+ if(wav.length>44&&wav.length<=512*1024&&wav.toString('ascii',0,4)==='RIFF'&&wav.toString('ascii',8,12)==='WAVE')
+  slots[index]={wav:Buffer.from(wav),until:performance.now()+60000}
+ return wav
+}
 function stop(owner){
+ if(owner)notices.delete(owner)
+ else notices=new WeakMap()
  for(const job of jobs.values())if(!owner||job.owner===owner)job.cancel()
 }
 function run(owner,mode,text='',signal){
@@ -31,7 +48,7 @@ function run(owner,mode,text='',signal){
  jobs.set(lane,job);signal?.addEventListener('abort',job.cancel,{once:true});child.stdin.on('error',()=>{});child.stdin.end(Buffer.from(text).toString('base64')+'\n')
  })
 }
-module.exports={stop,microphones:async()=>[],listen:async(owner,fixture)=>(await run(owner,fixture?'fixture':'listen')).toString('utf8'),speak:(owner,text,signal)=>run(owner,'speak',text,signal)}
+module.exports={stop,announce,microphones:async()=>[],listen:async(owner,fixture)=>(await run(owner,fixture?'fixture':'listen')).toString('utf8'),speak:(owner,text,signal)=>run(owner,'speak',text,signal)}
 
 module.exports.decode=async(owner,pcm)=>(await run(owner,'pcm',pcm)).toString('utf8')
 
