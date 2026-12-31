@@ -220,6 +220,8 @@ function layers24(view){
  return {levels,unresolved:[...left.keys()]}
 }
 function Progress8({row,canEdit=false,draft}){
+ const drag25=useRef(null)
+ const [edgeMsg25,edgeNote25]=useState('')
  const [scope24,scopeTo24]=useState(null)
  const refs22=useRef(new Map())
  const [pending22,filter22]=useState(false)
@@ -240,6 +242,14 @@ function Progress8({row,canEdit=false,draft}){
  const view=jobView22(jobs,events,active(row)),count=view.filter(j=>j.state==='已保存').length
  const downstream=links23(view)
  const {levels,unresolved}=layers24(view)
+ const revision25=JSON.stringify(view.map(t=>[t.id,t.needs]))
+ async function edit25(from,to,remove=false,expected=revision25){
+  if(!canEdit||from===to)return
+  try{
+   await call('append10',{id:row.id,mode:'edge25',anchor:{from,to,remove,expected}})
+   edgeNote25((remove?'已撤销 ':'已连接 ')+from+' → '+to)
+  }catch(err){edgeNote25(err.message)}
+ }
  const nodes=new Map(view.map(item=>[item.id,item]))
  const selected=scope24?.row===row.id&&nodes.get(scope24.id)
  const related=selected&&new Set([selected.id,...selected.needs,...downstream.get(selected.id)])
@@ -253,7 +263,19 @@ function Progress8({row,canEdit=false,draft}){
  {attention.length>0&&<button type="button" onClick={()=>reveal22(attention[0].id)}>定位异常 · {attention.length}</button>}
  <div className="flow24">{[...levels,...(unresolved.length?[unresolved]:[])].map((ids,i)=><div key={i} className="level24">
  <small>{ids===unresolved?'依赖异常':i?'→ 第 '+(i+1)+' 批':'起点'}</small>
- {ids.map(id=>{const j=nodes.get(id);return <button key={id} type="button" data-state22={j.state} aria-pressed={selected?.id===id} title={j.file+' · '+j.state} onClick={()=>{filter22(false);scopeTo24(selected?.id===id?null:{row:row.id,id})}}>{j.id} · {j.state}</button>})}</div>)}</div>
+ {ids.map(id=>{const j=nodes.get(id);return <button key={id} type="button" data-state22={j.state}
+ draggable={canEdit}
+ onDragStart={ev=>{drag25.current={id,revision25};ev.dataTransfer.effectAllowed='link';ev.dataTransfer.setData('application/x-aincrad-edge',id)}}
+ onDragEnd={()=>{drag25.current=null}}
+ onDragOver={ev=>{if(canEdit&&drag25.current&&drag25.current.id!==id){ev.preventDefault();ev.dataTransfer.dropEffect='link'}}}
+ onDrop={ev=>{ev.preventDefault();const source=drag25.current;drag25.current=null
+  if(source&&ev.dataTransfer.getData('application/x-aincrad-edge')===source.id)edit25(source.id,id,false,source.revision25)}} aria-pressed={selected?.id===id} title={j.file+' · '+j.state} onClick={()=>{filter22(false);scopeTo24(selected?.id===id?null:{row:row.id,id})}}>{j.id} · {j.state}</button>})}</div>)}</div>
+ {canEdit&&<small className="edge25">拖动前置任务到未派发任务，或选中后指定后续任务</small>}
+ {canEdit&&selected&&<select aria-label="添加后续任务" value="" onChange={ev=>edit25(selected.id,ev.target.value)}>
+ <option value="" disabled>添加后续任务…</option>
+ {view.filter(t=>t.id!==selected.id&&!t.needs.includes(selected.id)&&!['开发中','已保存'].includes(t.state)).map(t=><option key={t.id} value={t.id}>{t.id}</option>)}</select>}
+ {canEdit&&view.flatMap(t=>(t.manual25||[]).map(src=><button key={src+':'+t.id} type="button" onClick={()=>edit25(src,t.id,true)}>撤销 {src} → {t.id}</button>))}
+ {edgeMsg25&&<small role="status">{edgeMsg25}</small>}
  {selected&&<><button type="button" onClick={()=>reveal22(selected.id)}>定位 {selected.id}</button><button type="button" onClick={()=>scopeTo24(null)}>退出关联视图</button></>}
  {count>0&&count<view.length&&<button type="button" aria-pressed={pending22} onClick={()=>{scopeTo24(null);filter22(!pending22)}}>{pending22?'显示全部':'仅未完成'}</button>}
  </nav>

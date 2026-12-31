@@ -18,6 +18,19 @@ function validate(jobs,paths){
  }
  return jobs
 }
+function edge25(jobs,done,locked,edit){
+ const {from,to,expected,remove}=edit||{}
+ const target=jobs.find(t=>t.id===to)
+ if(!target||from===to||!jobs.some(t=>t.id===from))throw Error('请选择不同的任务')
+ if(done[to]||locked.has(to))throw Error('本批已派发，不能修改')
+ if(expected!==JSON.stringify(jobs.map(t=>[t.id,t.needs])))throw Error('依赖已更新，请重试')
+ const manual=target.manual25||[]
+ if(remove?!manual.includes(from):target.needs.includes(from))throw Error('不能删除原始依赖或重复连接')
+ const next={...target,needs:remove?target.needs.filter(k=>k!==from):[...target.needs,from],
+  manual25:remove?manual.filter(k=>k!==from):[...manual,from]}
+ validate(jobs.map(j=>j===target?next:j),new Set(jobs.map(j=>j.file)))
+ return next
+}
 async function merge(dir,base,ours,theirs){
  if(ours===base||ours===theirs)return theirs
  if(theirs===base)return ours
@@ -37,7 +50,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(await git(dir,'rev-parse','HEAD').then(x=>x.trim())!==commit)throw Error('工作区 HEAD 已更改')
  if(!cp.plan){
  await fixture.locate(dir,ask,models[0],note)
- cp.plan=fixture.getPlan();cp.done={};cp.integrated={};cp.round=0
+ cp.plan=fixture.getPlan();for(const t of cp.plan.jobs)delete t.manual25;cp.done={};cp.integrated={};cp.round=0
  checkpoint()
  }else{fixture.restore(dir,cp.plan);note('断点恢复','复用 '+Object.keys(cp.done).length+' 项成果，校验版本与文件摘要')}
  const jobs=cp.plan.jobs,paths=[...new Set(jobs.map(j=>j.file))]
@@ -97,8 +110,16 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  const work=async()=>{
  cp.pending??=[];cp.applied??=[]
  let paused=false
+ const locked25=new Set()
  if(!cp.merged&&jobs.length<8)accept((text,mode,anchor)=>{
  signal.throwIfAborted()
+ if(mode==='edge25'){
+  const next=edge25(jobs,cp.done,locked25,anchor)
+  const index=jobs.findIndex(t=>t.id===next.id),old=jobs[index]
+  jobs[index]=next
+  try{checkpoint()}catch(err){jobs[index]=old;throw err}
+  publish();return true
+ }
  if(mode==='line'){
  const job=jobs.find(j=>j.file===anchor?.filePath&&cp.done[j.id]&&cp.done[j.id].sha===anchor.sha)
  if(!job||!Number.isInteger(anchor.lineNumber)||anchor.lineNumber<1||typeof anchor.excerpt!=='string'||!anchor.excerpt||anchor.excerpt.length>120)throw Error('请从已保存的分支选择一行')
@@ -136,6 +157,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(read(dir,j.file)!==b)throw Error('扩展文件已变化')
  paths.push(j.file);orig[j.file]=b
  }
+ for(const t of add)delete t.manual25
  jobs.push(...add);cp.expanded=true
  if(batch.length){
  cp.applied.push(...cp.pending.splice(0,batch.length))
@@ -161,6 +183,8 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  }
  if(wave.length<ready.length)checkpoint()
  if(!wave.length)throw Error('没有就绪任务')
+ for(const t of wave)locked25.add(t.id)
+ if(wave.length<ready.length)publish()
  note('就绪队列',wave.map(t=>t.id+' ← '+(t.needs.join(',')||'起点')).join('\n'))
  await pool(wave,async t=>{
  const worker=path.join(holder,'worker-'+crypto.randomUUID().slice(0,10))
@@ -287,4 +311,4 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  cp.round++;checkpoint()
  }
 }
-module.exports={validate,merge,execute}
+module.exports={validate,merge,execute,edge25}

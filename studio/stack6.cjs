@@ -55,16 +55,50 @@ function layout(dir){
  const deps={...j.dependencies,...j.devDependencies}
  return {front,back,kind:deps.vue?'Vue':deps.react?'React':'JS',scripts:j.scripts||{},py:p.join(dir,'..','env',process.platform==='win32'?'Scripts/python.exe':'bin/python')}
 }
+// One install lane across windows. Share completed work only while a second
+// request for the identical working directory and manifests is queued.
+let lane25=Promise.resolve()
+const installing25=new Map()
+function inputs25(dir){
+ const {front,back}=layout(dir)
+ const sum=require('node:crypto').createHash('sha256')
+ for(const f of [p.join(back,'requirements.txt'),p.join(front,'package.json'),p.join(front,'package-lock.json')]){
+  const raw=fs.existsSync(f)?fs.readFileSync(f):null
+  sum.update(String(raw?.length??-1)+':')
+  if(raw)sum.update(raw)
+ }
+ return sum.digest('hex')
+}
 async function install(dir,sig,log){
+ sig?.throwIfAborted()
+ const key=fs.realpathSync(dir),stamp=inputs25(dir)
+ const prev=installing25.get(key)
+ if(prev&&prev.stamp===stamp){
+  await prev.job
+  sig?.throwIfAborted()
+  if(stamp!==inputs25(dir))throw Error('依赖清单已变化，请重试')
+  return
+ }
+ const item={stamp,job:lane25.then(async()=>{
+  sig?.throwIfAborted()
+  if(stamp!==inputs25(dir))throw Error('依赖清单已变化，请重试')
+  await install25(dir,sig,log)
+  if(stamp!==inputs25(dir))throw Error('安装期间清单已变化')
+ })}
+ lane25=item.job.catch(()=>{})
+ installing25.set(key,item)
+ try{await item.job}finally{if(installing25.get(key)===item)installing25.delete(key)}
+}
+async function install25(dir,sig,log){
  const {front,back,py}=layout(dir)
  async function doRun(label,job){const r=await job;log(label,r);if(r.code)throw Error(label+' 失败：'+r.stderr.slice(-320))}
  if(fs.existsSync(p.join(back,'requirements.txt'))){
  if(!fs.existsSync(py))await doRun('venv',command(back,'python',['-m','venv',p.dirname(p.dirname(py))],sig))
- await doRun('pip install',command(back,py,['-m','pip','install','--disable-pip-version-check','--only-binary=:all:','-r','requirements.txt'],sig,240000))
+ await doRun('pip install',command(back,py,['-m','pip','install','--no-compile','--disable-pip-version-check','--only-binary=:all:','-r','requirements.txt'],sig,240000))
  }
  if(fs.existsSync(p.join(front,'package.json'))){
  if(!fs.existsSync(p.join(front,'package-lock.json')))throw Error('缺少 package-lock.json')
- await doRun('npm ci',npm(front,['ci','--ignore-scripts','--no-audit','--no-fund'],sig))
+ await doRun('npm ci',npm(front,['ci','--prefer-offline','--ignore-scripts','--no-audit','--no-fund'],sig))
  }
 }
 async function suite(dir,sig,log){

@@ -119,7 +119,24 @@ function state(){
  const counts=countTasksByStatus({db})
  return {office22:office.snapshot(),meter20:meter.snapshot(),hub19:hub.state(),people:roster.list(),reviews15:Object.fromEntries([...gates15].map(([id,g])=>[id,g.paused])),accepting:[...additions.keys()],recoverable:all('SELECT task FROM resume8').map(r=>r.task),cooling:all("SELECT model,until FROM cooldown"),health,partials,external:[...services.keys()],threads:all('SELECT * FROM threads'),projects:all('SELECT * FROM projects ORDER BY rowid'),models,counts,total:totalTaskCount(counts),tasks:all('SELECT * FROM tasks ORDER BY rowid'),notes:knowledge.notes(),disabled18:knowledge.disabled()}
 }
+// Read priorities at grant time, not enqueue time (Orca PrioritySemaphore).
+const occupied25=new Map()
+async function reserve25(key,rank,signal){
+ const queued=performance.now()
+ const release=await pool.acquire(()=>performance.now()-queued>=30000?-1:
+  (occupied25.get(key)||0)*2+rank,signal)
+ occupied25.set(key,(occupied25.get(key)||0)+1)
+ let held=true
+ return ()=>{
+  if(!held)return
+  held=false
+  const left=occupied25.get(key)-1
+  if(left)occupied25.set(key,left);else occupied25.delete(key)
+  release()
+ }
+}
 async function next(thread){
+ const scope25=all('SELECT project FROM threads WHERE id=?',thread)[0]?.project||thread
  if(running.has(thread))return
  const j=all("SELECT * FROM tasks WHERE thread=? AND status='ready' ORDER BY rowid LIMIT 1",thread)[0]
  if(!j)return
@@ -168,7 +185,7 @@ async function next(thread){
  if(crew.length&&!trace.some(t=>t.task==='Asuna 组队'))trace.push({task:'Asuna 组队',crew21:crew.map(({id,name,skill,model})=>({id,name,skill,model})),id:'a',status:'完成',text:crew.map(p=>p.name+' · '+p.skill+' / '+p.model).join('、')})
  async function ask(id,model,prompt,task){
  const t={id,model,task,status:'排队'};trace.push(t);update()
- const release=await pool.acquire(id==='a'?0:1,sig)
+ const release=await reserve25(scope25,id==='a'?0:1,sig)
  try{t.status='生成中';t.start=Date.now();update()
  const out=await infer(id,model,augment(prompt),id===j.member&&!j.team&&model===initialModel?history:[],sig,chunk=>{if(id===j.member){partials[j.id]=chunk;refresh()}},!j.team,pendingImages.get(j.id),expert(model))
  sig.throwIfAborted();t.status='完成';t.text=out;return out
@@ -182,7 +199,7 @@ async function next(thread){
   if(!input19.results19){
    const step=(text,status)=>{trace.push({task:'扩展调用',id:j.member,text,status});update()}
    const plan=async prompt=>{
-    const release=await pool.acquire(0,sig)
+    const release=await reserve25(scope25,0,sig)
     try{
      const raw=await recover20(m=>infer(j.member,m,prompt,[],sig,()=>{},false,null,j.team?null:expert(m)))
      trace.push({task:'自主选工具',id:j.member,model:j.model,text:raw.slice(0,300),status:'完成'});update()
@@ -240,7 +257,7 @@ async function next(thread){
  const fixture=ctx.auto?auto.driver(ctx,FileInventoryBudget,test):null
  answer=await stack.develop({checkpoint:ctx.auto?{map:mapSettledWithConcurrency,lock:lockTree,cp,test,accept:fn=>{if(fn)additions.set(j.id,fn);else additions.delete(j.id);refresh()},save:obj=>run("INSERT OR REPLACE INTO resume8 VALUES(?,?)",j.id,JSON.stringify({...obj,ctx}))}:null,ctx,profile,fixture,models:[j.model,selected[0]],backup:selected[1],router:routing,signal:sig,trace,update,
  invoke:async(id,model,prompt,signal)=>{
- const release=await pool.acquire(id==='a'?0:1,signal)
+ const release=await reserve25(scope25,id==='a'?0:1,signal)
  try{return await infer(id,model,augment(prompt),[],signal,()=>{},false,null,expert(model))}finally{release()}
  }})
  sig.throwIfAborted()
@@ -248,7 +265,7 @@ async function next(thread){
  const tools=ctx?await dev.workspace({...ctx,profile,signal:sig,write:x=>{trace.push({id:'a',task:x.stage,model:'终端',status:x.exit===0?'通过':'失败',meta:x.dir?{dir:x.dir,hash:x.hash,tests:x.tests}:undefined,text:x.dir?x.stdout:'$ '+x.command+' · exit '+x.exit+'\n'+x.stdout+x.stderr});update()}}):j.question==='/refund'?refund.project(profile,x=>{trace.push({id:'a',task:x.stage,model:'Node',status:x.exit===0?'通过':'未通过',text:x.stdout||x.stderr});update()}):null
  answer=await orchestrate({goal:ctx?ctx.goal:tools?refund.goal:j.question,tools,models:[j.model,selected[0]],backup:selected[1],router:routing,signal:sig,trace,update,runId:j.id,
  invoke:async(id,model,prompt,signal)=>{
- const release=await pool.acquire(id==='a'?0:1,signal)
+ const release=await reserve25(scope25,id==='a'?0:1,signal)
  try{return await infer(id,model,augment(prompt),[],signal,()=>{},false,null,expert(model))}finally{release()}
  }})
  sig.throwIfAborted()
@@ -475,6 +492,7 @@ async function handle(op,v,internal=false,owner=win){
  const fn=additions.get(v?.id)
  if(!fn)throw Error('当前批次已进入合并，请另发需求')
  const text=typeof v.text==='string'?v.text.trim():''
+ if(v.mode==='edge25')return fn('',v.mode,v.anchor)
  if(['pause','continue','undo'].includes(v.mode))return fn('',v.mode)
  if(!text||text.length>1200)throw Error('追加内容应为 1–1200 字')
  return fn(text,v.mode,v.anchor)

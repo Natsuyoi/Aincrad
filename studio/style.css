@@ -596,3 +596,8 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .flow24 button[aria-pressed=true]{outline:1px solid currentColor;outline-offset:-1px}
 .grid6 .cache24{padding:4px 8px;overflow-wrap:anywhere}
 .grid6 .cache24 button{white-space:normal}
+
+.flow24 button[draggable=true]{cursor:grab}
+.flow24 button[draggable=true]:active{cursor:grabbing}
+.map22 .edge25{flex-basis:100%;color:var(--quiet)}
+.map22 select{max-width:100%;font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;padding:4px}
