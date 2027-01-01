@@ -6,6 +6,7 @@ export function Hub19({s,names,confirmOp}){
  const {items,audit}=s.hub19||{items:[],audit:[]}
  const [mode,M]=useState('installed'),[id,I]=useState(''),[kind,K]=useState('core')
  const [name,N]=useState(''),[url,V]=useState(''),[text,T]=useState(starter),[error,E]=useState(''),[busy,B]=useState(false)
+ const [market33,Market33]=useState('')
  const [q30,Q30]=useState(''),[filter30,F30]=useState('all'),[member30,M30]=useState('')
  const [project31,Project31]=useState('')
  const issues31=i=>[i.project&&!s.projects.some(p=>p.id===i.project)&&'项目不可用',i.kind==='core'&&!i.project&&'未绑定项目',!i.members.length&&'未授权成员',i.members.some(m=>!names[m])&&'成员已失效'].filter(Boolean)
@@ -20,14 +21,14 @@ export function Hub19({s,names,confirmOp}){
  async function send(v){
   B(true);E('')
   try{const result=await desk.call('hub19',v)
-   if(v.op==='install'||v.op==='update32')go('edit',result)
+   if(v.op==='install'||v.op==='update32'||v.op==='rollback33')go('edit',result)
    else go('installed')
   }catch(e){E(e.message.split('Error: ').pop())}finally{B(false)}
  }
  return <section className="hub19">
  {id?<><button onClick={()=>go('installed')}><ChevronLeft/>已安装</button>
  {item?<Editor key={id+item.rev} {...{s,names,item,busy,send,confirmOp}}/>:<small>正在读取扩展…</small>}</>:<>
- <div className="switch18">{[['installed','已安装'],['store','添加'],['log','审批记录']].map(([key,title])=><button key={key} data-page19={key} className={key===mode?'selected':''} onClick={()=>go(key)}>{title}</button>)}</div>
+ <div className="switch18">{[['installed','已安装'],['store','插件市场'],['log','权限审计']].map(([key,title])=><button key={key} data-page19={key} className={key===mode?'selected':''} onClick={()=>go(key)}>{title}</button>)}</div>
  {mode==='installed'&&<>
  {!items.length?<div className="empty19"><Box size={26}/><strong>连接你的第一个工具</strong><small>从项目分析或一项技能开始。新安装的扩展默认关闭。</small><button className="tint" onClick={()=>go('store')}><Plus/>添加扩展</button></div>:<>
  <small>在聊天框或自主开发中开启工具选择。每次执行都需要审批。</small>
@@ -42,9 +43,11 @@ export function Hub19({s,names,confirmOp}){
  {i.enabled&&<button type="button" disabled={busy} aria-label={'停用 '+i.name} onClick={()=>confirmOp('停用 '+i.name+' 并撤销待审批的调用？保留成员和项目配置。',()=>send({...i,op:'save',enabled:false}))}>停用</button>}</div>)}</>}
  </>}
  {mode==='store'&&<>
+ <small>本地目录 · 安装后默认停用，更新或回退后重新授权</small>
+ <input type="search" placeholder="搜索内置工具与技能" aria-label="搜索市场" value={market33} onChange={x=>Market33(x.target.value)}/>
  <select data-kind19="" aria-label="扩展类型" value={kind} onChange={e=>{K(e.target.value);E('')}}><option value="core">Aincrad 内置工具</option><option value="skill">导入 SKILL.md</option><option value="http">连接本机 MCP 服务</option></select>
  {kind==='core'?<>
- {[['Aincrad Project','模块依赖、测试清单与 CLI 契约','core'],['regression','缺陷定位和回归验证'],['refactor','保持接口兼容的模块重构'],['cli','命令行参数与边界检查']].map(([n,d,k])=><div className="item19" key={n}><span className="grow"><strong>{n}</strong><small>{d}</small></span>
+ {[['Aincrad Project','模块依赖、测试清单与 CLI 契约','core'],['regression','缺陷定位和回归验证'],['refactor','保持接口兼容的模块重构'],['cli','命令行参数与边界检查']].filter(([n,d])=>(n+' '+d).toLowerCase().includes(market33.trim().toLowerCase())).map(([n,d,k])=><div className="item19" key={n}><span className="grow"><strong>{n}</strong><small>{d}</small></span>
  <button disabled={busy||items.some(i=>i.name===n)} onClick={()=>send({op:'install',kind:k||'builtin',name:n})}>{items.some(i=>i.name===n)?<Check/>:<Plus/>}</button></div>)}
  </>:<>
  {kind==='skill'?<>
@@ -56,7 +59,7 @@ export function Hub19({s,names,confirmOp}){
  <small>仅连接可信本机服务。安装会读取工具清单，不发送项目数据。支持 MCP 2025-06-18 和简单参数。</small></>}
  <button className="tint" disabled={busy} data-install19="" onClick={()=>send({op:'install',kind,text,name,url})}><Plus/>{busy?'正在检查…':'安装并配置'}</button></>}
  </>}
- {mode==='log'&&<>{!audit.length&&<small>暂无调用记录</small>}{audit.map(a=><div className="item19" key={a.id}><span className="grow"><strong>{a.plugin}</strong><small>{names[a.member]} · {new Date(a.at).toLocaleString()}</small></span><small>{a.status}</small></div>)}</>}
+ {mode==='log'&&<>{!audit.length&&<small>暂无调用记录</small>}{audit.map(a=><div className="item19" key={a.id}><span className="grow"><strong>{a.plugin}</strong><small>{a.task==='policy'?'权限':names[a.member]} · {new Date(a.at).toLocaleString()}</small></span><small>{a.status}</small></div>)}</>}
  </>}
  {error&&<small role="alert">{error}</small>}
  </section>
@@ -65,7 +68,8 @@ function Editor({s,names,item,busy,send,confirmOp}){
  const [v,set]=useState(item),[body32,Body32]=useState('')
  const update=patch=>set({...v,...patch})
  return <>
- <strong>{v.name}</strong>
+ <strong>{v.name} · r{v.release33||1}</strong>
+ {v.rollback33&&<button disabled={busy} onClick={()=>confirmOp('回退上一版并清空当前授权？',()=>send({op:'rollback33',id:v.id,rev:v.rev}))}>回退上一版</button>}
  <details><summary>{v.kind==='skill'?'更新技能':'刷新工具清单'}{v.updated32?' · '+new Date(v.updated32).toLocaleDateString():''}</summary>
  {v.kind==='skill'&&<textarea aria-label="新版技能" placeholder="粘贴同名技能的新版本" value={body32} onChange={e=>Body32(e.target.value)}/>}
  <button disabled={busy||v.kind==='skill'&&!body32.trim()} onClick={()=>confirmOp('更新后将停用扩展并清空授权，需重新审核。',()=>send({op:'update32',id:v.id,rev:v.rev,text:body32}))}>更新并重审权限</button></details><small>{v.url||v.description||types[v.kind]}</small>

@@ -623,3 +623,12 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .dispatch32 button[aria-pressed=true]{background:var(--tint);color:var(--ink)}
 .gitPanel21 .graph32,.gitPanel21 .parts32 pre{max-height:220px;white-space:pre;overflow:auto;padding:10px;background:var(--side);font:12px/1.6 Consolas,monospace;user-select:text}
 .cache24 details{max-height:165px;overflow:auto;font-size:12px}
+
+.lanes33{overflow:auto}
+.gitPanel21 .lanes33 button{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:0;width:max-content;min-width:100%;white-space:pre;text-align:left;font:inherit;padding:3px 4px;height:26px;border:0;border-radius:5px}
+.gitPanel21 .lanes33>div{height:18px;padding-left:4px}
+.gitPanel21 .lanes33 button:hover,.gitPanel21 .lanes33 button:focus-visible{background:var(--tint)}
+.gitPanel21 .lanes33 button code,.gitPanel21 .lanes33 button b{display:inline;flex:none;font-size:12px}
+.gitPanel21 .lanes33 button b{color:var(--ink)}
+.lanes33 code{color:var(--ink);font-family:inherit;white-space:pre}
+.lanes33 b{color:var(--quiet);margin-right:6px}

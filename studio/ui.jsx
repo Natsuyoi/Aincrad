@@ -185,12 +185,13 @@ function jobView22(jobs,events,live){
  const saved=new Set(),latest=new Map()
  for(const ev of events){
   if(ev.task?.startsWith('已保存 '))saved.add(ev.task.slice(4))
+  if(ev.task?.startsWith('已中断 '))latest.delete(ev.task.slice(4))
   const match=/^(?:开发|补丁重试) (.+)$/.exec(ev.task)
   if(match)latest.set(match[1],ev)
  }
  return jobs.map(j=>{
   const attempt=latest.get(j.id),blocked=j.needs.filter(id=>!saved.has(id))
-  const state=saved.has(j.id)?'已保存':!live?'未完成':attempt?.status==='失败'?'失败':
+  const state=saved.has(j.id)?'已保存':!live?'未完成':j.stopping33?'中断中':j.hold32?'已暂停':attempt?.status==='失败'?'失败':
    attempt?.status==='生成中'&&!attempt.end&&!attempt.restoredUnconfirmed&&!attempt.providerSessionOnly?'开发中':
    blocked.length?'等待依赖':attempt?.end?'待保存':'待执行'
   return {...j,blocked,state,owner:attempt?.model}
@@ -273,7 +274,7 @@ function Progress8({row,canEdit=false,draft}){
  const after28=selected&&reach28(selected.id,id=>downstream.get(id))
  const related=selected&&new Set([selected.id,...upstream,...after28])
  const attention=view.filter(j=>j.state==='失败'||j.blocked.some(id=>!downstream.has(id)))
- const lanes29=['待执行','开发中','等待依赖','失败','待保存','已保存','未完成'].map(state=>[state,view.filter(j=>j.state===state)]).filter(([,items])=>items.length)
+ const lanes29=['待执行','开发中','中断中','已暂停','等待依赖','失败','待保存','已保存','未完成'].map(state=>[state,view.filter(j=>j.state===state)]).filter(([,items])=>items.length)
  const lane29=bucket29?.row===row.id&&lanes29.find(([state])=>state===bucket29.state)
  async function adjust32(id,field,value,rev){
   if(!canEdit)return
@@ -281,19 +282,28 @@ function Progress8({row,canEdit=false,draft}){
    edgeNote25(id+' · 已更新调度')
   }catch(e){edgeNote25(e.message)}
  }
- const available32=j=>j&&!['开发中','待保存','已保存'].includes(j.state)
+ const available32=j=>j&&!j.stopping33&&!['开发中','待保存','已保存'].includes(j.state)
+ async function handoff33(j,value){
+  if(!canEdit||!j?.lease33)return
+  try{await call('append10',{id:row.id,text:'中断派发',mode:'handoff33',anchor:{id:j.id,token:j.lease33,value}})
+   edgeNote25(j.id+' · 正在中断，其他成员不受影响')
+  }catch(e){edgeNote25(e.message)}
+ }
  function slot32(field,value,label){
   return <button key={field+value} type="button" data-slot32={field+value}
    aria-pressed={available32(selected)&&(field==='model'?(selected.model===1?1:0):selected.priority32||0)===value}
-   onClick={()=>available32(selected)?adjust32(selected.id,field,value,selected.rev32||0):edgeNote25('请先选择未派发任务')}
+   onClick={()=>field==='model'&&selected?.lease33?handoff33(selected,value):available32(selected)?adjust32(selected.id,field,value,selected.rev32||0):edgeNote25('请先选择未派发任务')}
    onDragOver={ev=>{if(drag25.current){ev.preventDefault();ev.dataTransfer.dropEffect='link'}}}
    onDrop={ev=>{ev.preventDefault();const src=drag25.current;drag25.current=null
-    if(src&&ev.dataTransfer.getData('application/x-aincrad-edge')===src.id)adjust32(src.id,field,value,src.rev)
+    if(src&&ev.dataTransfer.getData('application/x-aincrad-edge')===src.id){
+     if(field==='model'&&src.lease33)handoff33({id:src.id,lease33:src.lease33},value)
+     else adjust32(src.id,field,value,src.rev)
+    }
    }}>{label}</button>
  }
  function drag31(id){
   return {draggable:canEdit,
-   onDragStart:ev=>{drag25.current={id,revision25,rev:nodes.get(id)?.rev32||0};ev.dataTransfer.effectAllowed='link';ev.dataTransfer.setData('application/x-aincrad-edge',id)},
+   onDragStart:ev=>{drag25.current={id,revision25,lease33:nodes.get(id)?.lease33,rev:nodes.get(id)?.rev32||0};ev.dataTransfer.effectAllowed='link';ev.dataTransfer.setData('application/x-aincrad-edge',id)},
    onDragEnd:()=>{drag25.current=null},
    onDragOver:ev=>{if(canEdit&&drag25.current&&drag25.current.id!==id){ev.preventDefault();ev.dataTransfer.dropEffect='link'}},
    onDrop:ev=>{ev.preventDefault();const src=drag25.current;drag25.current=null
@@ -329,7 +339,7 @@ function Progress8({row,canEdit=false,draft}){
   ev.preventDefault();ev.stopPropagation();cards31.current.get(items[k].id)?.focus()
  }} aria-pressed={selected?.id===j.id} title={j.file} onClick={()=>{Bucket29(null);filter22(false);scopeTo24(selected?.id===j.id?null:{row:row.id,id:j.id})}}>
  <b>{j.id}</b><span>{j.file.split('/').pop()}</span>
- <small>{j.hold32?'已暂停 · ':j.priority32===1?'优先 · ':j.priority32===-1?'稍后 · ':''}{j.owner||j.members32?.[j.model===1?1:0]||'未派发'}{j.blocked.length?' · 等待 '+j.blocked.join('、'):''}</small>
+ <small>{j.stopping33?'等待旧调用结束 · ':j.hold32?'已暂停 · ':j.priority32===1?'优先 · ':j.priority32===-1?'稍后 · ':''}{j.owner||j.members32?.[j.model===1?1:0]||'未派发'}{j.blocked.length?' · 等待 '+j.blocked.join('、'):''}</small>
  </button>)}</section>)}</div>:<div className="flow24">{[...levels,...(unresolved.length?[unresolved]:[])].map((ids,i)=><div key={i} className="level24">
  <small>{ids===unresolved?'依赖异常':i?'→ 第 '+(i+1)+' 批':'起点'}</small>
  {ids.map(id=>{const j=nodes.get(id);return <button style={lane29&&lane29[0]!==j.state?{opacity:.55}:undefined} key={id} type="button" data-state22={j.state}
@@ -337,7 +347,8 @@ function Progress8({row,canEdit=false,draft}){
   {board30&&canEdit&&<div className="dispatch32"><small>拖入或选中后点击</small>
  {slot32('priority',1,'优先')}{slot32('priority',0,'普通')}{slot32('priority',-1,'稍后')}
  {view[0]?.members32?.slice(0,2).map((m,i)=>slot32('model',i,(i?'② ':'① ')+m))}
- {available32(selected)&&<button data-hold32="" onClick={()=>adjust32(selected.id,'hold',!selected.hold32,selected.rev32||0)}>{selected.hold32?'恢复派发':'暂停派发'}</button>}
+  {selected?.stopping33&&<small role="status">正在中断，旧回复不会写入</small>}{selected?.lease33&&<><button data-cut33="" onClick={()=>handoff33(selected,-1)}>中断并暂停</button><small>选择成员会中断本次生成，下一批重新执行</small></>}
+ {!selected?.lease33&&available32(selected)&&<button data-hold32="" onClick={()=>adjust32(selected.id,'hold',!selected.hold32,selected.rev32||0)}>{selected.hold32?'恢复派发':'暂停派发'}</button>}
  </div>}
  {canEdit&&<small className="edge25">{board30?'拖动卡片到后续任务以添加依赖，点击查看关联':'拖动前置任务到未派发任务，或选中后指定后续任务'}</small>}
  {canEdit&&selected&&<select aria-label="添加后续任务" value="" onChange={ev=>edit25(selected.id,ev.target.value)}>
@@ -345,6 +356,7 @@ function Progress8({row,canEdit=false,draft}){
  {view.filter(t=>t.id!==selected.id&&!upstream.has(t.id)&&!t.needs.includes(selected.id)&&!['开发中','已保存'].includes(t.state)).map(t=><option key={t.id} value={t.id}>{t.id}</option>)}</select>}
  {canEdit&&view.flatMap(t=>(t.manual25||[]).map(src=><button key={src+':'+t.id} type="button" onClick={()=>edit25(src,t.id,true)}>撤销 {src} → {t.id}</button>))}
  {edgeMsg25&&<small role="status">{edgeMsg25}</small>}
+ {selected?.handoff33>0&&<small>中断 {selected.handoff33} 次 · {selected.state==='已保存'?'已由 '+selected.owner+' 保存':selected.state}</small>}
  {selected&&selected.blocked.map(id=>nodes.has(id)?<button key={'block:'+id} type="button" onClick={()=>reveal22(id)}>定位阻塞项 · {id}</button>:<small key={'missing:'+id}>缺少依赖 · {id}</small>)}
  {selected&&<><small role="status">上游 {upstream.size} · 影响 {after28.size} 项</small><button type="button" onClick={()=>reveal22(selected.id)}>定位 {selected.id}</button><button type="button" onClick={()=>scopeTo24(null)}>退出关联视图</button></>}
  {count>0&&count<view.length&&<button type="button" aria-pressed={pending22} onClick={()=>{Bucket29(null);scopeTo24(null);filter22(!pending22)}}>{pending22?'显示全部':'仅未完成'}</button>}

@@ -55,8 +55,10 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
  const drag=useRef(null),tickets=useRef({}),captures=useRef({}),history14=useRef({})
  const [history,History]=useState(null)
+ const [detail33,Detail33]=useState('')
+ function inspect33(sha){job(async()=>Detail33(await call('detail33',{id:w.id,sha})))}
  const [log32,Log32]=useState(''),[part32,Part32]=useState(null),[find32,Find32]=useState('')
- useEffect(()=>{Log32('');Part32(null);Find32('')},[w?.id,status])
+ useEffect(()=>{Detail33('');Log32('');Part32(null);Find32('')},[w?.id,status])
  const [merge,Merge]=useState(null)
  const [which30,Which30]=useState(0),[undo30,Undo30]=useState(null)
  const parts30=React.useMemo(()=>merge&&doc?.file===merge.file?conflicts30(text):[],[text,merge,doc?.file])
@@ -302,9 +304,14 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  <div className="row"><strong>本地变更 · {status.count}</strong><div className="grow"/><button disabled={busy} onClick={()=>refreshGit(query,status.filter===query?status.page:0)}>刷新</button><button title={w.dir} data-copy7="" onClick={()=>navigator.clipboard.writeText(w.dir).catch(()=>E('无法复制当前工作树路径'))}>复制路径</button><button onClick={()=>setStatus(null)}>关闭</button></div>
  <button disabled={busy} data-history13="" aria-expanded={!!history} onClick={()=>history?History(null):job(async()=>History(await call('history13',{id:w.id})))}>{history?'收起历史':'提交历史'} · {status.label}</button>
  <button disabled={busy} onClick={()=>log32?Log32(''):job(async()=>Log32(await call('graph32',{id:w.id})))}>分支图 · 最近 50 条</button>
- {log32&&<pre className="graph32">{log32}</pre>}
+ {log32&&<div className="graph32 lanes33">{log32.trimEnd().split('\n').map((line,i)=>{
+ const m=/^([* |/\\._-]+)([a-f0-9]{7,64}) (.*)$/.exec(line)
+ if(!m)return <div key={i}><code>{line.replaceAll('|','│').replaceAll('\\','╲').replaceAll('/','╱')}</code></div>
+ return <button key={i} disabled={busy} onClick={()=>inspect33(m[2])}><code>{m[1].replaceAll('*','●').replaceAll('|','│').replaceAll('\\','╲').replaceAll('/','╱')}</code><b>{m[2]}</b> {m[3]}</button>
+ })}</div>}
+ {detail33&&<section><button onClick={()=>Detail33('')}>收起提交详情</button><pre className="graph32">{detail33}</pre></section>}
  {history&&<input aria-label="筛选提交" placeholder="哈希、日期或提交说明" value={find32} onChange={ev=>Find32(ev.target.value)}/>}
- {history&&<ol className="history13">{history.filter(x=>x.join(" ").toLowerCase().includes(find32.toLowerCase())).map(([sha,date,title])=><li key={sha}><code>{sha}</code><span className="clip" title={title}>{title}</span><small>{date}</small></li>)}</ol>}
+ {history&&<ol className="history13">{history.filter(x=>x.join(" ").toLowerCase().includes(find32.toLowerCase())).map(([sha,date,title])=><li key={sha}><button disabled={busy} onClick={()=>inspect33(sha)}><code>{sha}</code></button><span className="clip" title={title}>{title}</span><small>{date}</small></li>)}</ol>}
  {!target.task&&<div className="git11">
  <div className="row"><button disabled={busy||dirty} data-popup11="" onClick={()=>job(()=>window.desk.call('window16',{project:target.project,lane:target.lane??0}))}>另窗打开</button>
  <button data-branches11=""  disabled={busy||dirty} onClick={()=>branches?Branches(null):manage('branches11')}>{branches?'收起分支':'本地分支'}</button>
@@ -379,8 +386,8 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  Merge(null);publish();setStatus(await call('status',{id:w.id}))
  })}>{dirty?'先保存再暂存':'已解决 · 暂存'}</button>)}
  <button data-save11="" title="保存当前文件 · Ctrl+S" disabled={!dirty||busy} onClick={save}>保存</button></header>
-  {hunk&&<details className="preview31"><summary>对照冲突 · {index30+1}/{parts30.length}</summary><div>
-  {[['当前',hunk.left],['共同祖先',hunk.ancestor],['传入',hunk.incoming]].map(([label,code])=>code!=null&&<section key={label}><strong>{label}</strong><pre>{code||'（空）'}</pre></section>)}
+  {hunk&&<details className="preview31"><summary>对照冲突 · {index30+1}/{parts30.length} · 第 {text.slice(0,hunk.index).split('\n').length} 行{hunk.ancestor!=null&&(hunk.left===hunk.ancestor?' · 仅传入侧变化':hunk.incoming===hunk.ancestor?' · 仅当前侧变化':' · 双方均修改')}</summary><div>
+  {[['当前',hunk.left],['共同祖先',hunk.ancestor],['传入',hunk.incoming]].map(([label,code])=>code!=null&&<section key={label}><strong>{label} · {code?code.trimEnd().split('\n').length:0} 行</strong><pre>{code||'（空）'}</pre></section>)}
   </div></details>}
   <div className="pair11"  style={{gridTemplateColumns:show?sizes[1]+'% 6px minmax(0,1fr)':'1fr'}}>{show&&<Seam kind="grip11" axis="x" ratio={sizes[1]/100} reset={0.48} reverse={false} set={v=>resize(1,v)}/>}{url&&<div className="live10"  hidden={!show}><header><small className="grow">{url}</small><button onClick={()=>Stamp(x=>x+1)}>刷新</button><button onClick={()=>call('previewStop',{id:w.id}).then(()=>{Url('');Show(false)}).catch(e=>E(e.message))}>停止服务</button></header><iframe key={stamp} title="实时预览" sandbox="allow-scripts allow-forms allow-same-origin" referrerPolicy="no-referrer" src={url}/></div>}
  <div className="edit6" ><pre ref={ref}>{text.split('\n').map((_,i)=>i+1).join('\n')}</pre><textarea ref={editor28} disabled={!doc} aria-label="源码编辑器" wrap="off" spellCheck={false} value={text} onScroll={e=>ref.current.scrollTop=e.target.scrollTop} onChange={e=>T(e.target.value)} onKeyDown={e=>{e.stopPropagation();if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='s'){e.preventDefault();if(!busy&&!e.repeat&&!e.nativeEvent.isComposing)save()}}}/></div>

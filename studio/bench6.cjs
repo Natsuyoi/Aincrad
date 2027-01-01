@@ -33,6 +33,13 @@ async function hunks32(dir,v,consent){
   return true
  }finally{fs.rmSync(patch,{force:true});fs.rmdirSync(tmp)}
 }
+async function detail33(dir,sha){
+ if(typeof sha!=='string'||!/^[a-f0-9]{7,64}$/.test(sha))throw Error('无效提交')
+ const ids=await git(dir,'log','-100','--date-order','--format=%H','--branches','HEAD','--')
+ const matches=ids.trim().split('\n').filter(x=>x.startsWith(sha))
+ if(matches.length!==1)throw Error('提交已变化或不在最近记录中')
+ return (await git(dir,'--no-pager','show','--no-color','--no-ext-diff','--no-textconv','--format=%H%n%ad · %an%n%s%n父提交 %P','--date=short','--stat=80,48,40',matches[0],'--')).slice(0,18000)
+}
 async function graph32(dir){
  return git(dir,'--no-pager','log','--graph','--oneline','--no-color','--decorate=short','--date-order','-50','--branches','HEAD','--')
 }
@@ -269,6 +276,7 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  return
  }
  return lockTree(dir,undefined,async()=>{
+ if(action==='detail33')return detail33(dir,v.sha)
  if(action==='graph32')return graph32(dir)
  if(action==='hunks32'){
   if(!managed.has(id))throw Error('交付工作树只允许审阅')
@@ -376,3 +384,5 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
 }
 
 module.exports.hunks32=hunks32;module.exports.graph32=graph32
+
+module.exports.detail33=detail33

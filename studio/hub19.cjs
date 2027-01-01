@@ -42,11 +42,16 @@ function create({db,refresh,normalize,valid}){
  db.exec('CREATE TABLE IF NOT EXISTS hub19(id TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS audit19(id TEXT PRIMARY KEY,at INTEGER,member TEXT,task TEXT,plugin TEXT,status TEXT)')
  const list=()=>db.prepare('SELECT body FROM hub19 ORDER BY rowid').all().map(r=>JSON.parse(r.body))
  const queue=new Map()
- const state=()=>({items:list().map(({body,...x})=>x),pending:[...queue.values()].map(x=>x.request),audit:db.prepare('SELECT * FROM audit19 ORDER BY rowid DESC LIMIT 15').all()})
+ const state=()=>({items:list().map(({body,previous33,...x})=>({...x,rollback33:!!previous33})),pending:[...queue.values()].map(x=>x.request),audit:db.prepare('SELECT * FROM audit19 ORDER BY rowid DESC LIMIT 15').all()})
  const get=id=>list().find(x=>x.id===id)
- function write(x){
-  x.rev=randomUUID()
+ function record33(x,action){
+  db.prepare('INSERT INTO audit19 VALUES(?,?,?,?,?,?)').run(randomUUID(),Date.now(),'admin','policy',x.name,action+' · r'+(x.release33||1)+' · '+(x.enabled?'启用':'停用')+' · '+(x.project?'限定项目':'未限定项目')+' · '+(x.members.join('、')||'无授权成员'))
+  db.exec('DELETE FROM audit19 WHERE rowid NOT IN (SELECT rowid FROM audit19 ORDER BY rowid DESC LIMIT 200)')
+ }
+ function write(x,action='权限变更'){
+  x.rev=randomUUID();x.release33??=1
   db.prepare('INSERT OR REPLACE INTO hub19 VALUES(?,?)').run(x.id,JSON.stringify(x))
+  record33(x,action)
   for(const q of [...queue.values()])if(q.ids.includes(x.id))q.finish(false)
   refresh()
  }
@@ -75,10 +80,16 @@ function create({db,refresh,normalize,valid}){
    }else throw Error('不支持的类型')
    if(list().some(i=>i.name===x.name||x.url&&x.url===i.url))throw Error('已安装同名扩展或端点')
    x.id=randomUUID();x.enabled=false;x.members=[];x.project='';x.limit=1200
-   write(x);return x.id
+   write(x,'安装');return x.id
   }
   const item=get(v.id)
   if(!item||item.rev!==v.rev)throw Error('扩展已变化，请刷新')
+  if(v.op==='rollback33'){
+   if(!item.previous33)throw Error('无可回退版本')
+   const before=item.previous33
+   write({...before,id:item.id,enabled:false,members:[],project:'',updated32:Date.now()},'回退并撤权')
+   return item.id
+  }
   if(v.op==='update32'){
    let next
    if(item.kind==='skill'){
@@ -93,10 +104,12 @@ function create({db,refresh,normalize,valid}){
     next={...item,tools}
    }
    if(get(item.id)?.rev!==item.rev)throw Error('扩展已变化，请刷新')
-   write({...next,id:item.id,kind:item.kind,enabled:false,members:[],project:'',updated32:Date.now()})
+   const {previous33,...snapshot}=item
+   write({...next,previous33:{...snapshot,enabled:false,members:[],project:''},release33:(item.release33||1)+1,id:item.id,kind:item.kind,enabled:false,members:[],project:'',updated32:Date.now()},'更新并撤权')
    return item.id
   }
   if(v.op==='remove'){
+   record33({...item,enabled:false,members:[]},'卸载')
    db.prepare('DELETE FROM hub19 WHERE id=?').run(item.id)
    for(const q of [...queue.values()])if(q.ids.includes(item.id))q.finish(false)
    refresh();return

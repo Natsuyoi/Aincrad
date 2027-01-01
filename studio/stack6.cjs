@@ -150,7 +150,8 @@ async function develop({checkpoint,ctx,profile,models,backup,router,signal,invok
  function log(label,r){const text=(r.stdout+'\n'+r.stderr).trim().slice(-1800);note(label+' · exit '+r.code,text,r.code?'失败':'通过');evidence.push(label+':'+r.code+' '+text.replaceAll(profile,'<workspace>').replaceAll(folder,'<repo>').replace(/(?:Bearer +|sk-)[\w.-]+/gi,'[redacted]'))}
 
  const pool=[...new Set([...models,backup].filter(Boolean))]
- async function ask(task,who,preferred,prompt,exclude=[]){
+ async function ask(task,who,preferred,prompt,exclude=[],requestSignal=signal){
+ const signal=requestSignal
  const request=async m=>{
  const t={task,id:who,model:m,start:Date.now(),status:'生成中'};trace.push(t);update()
  try{
@@ -162,7 +163,7 @@ async function develop({checkpoint,ctx,profile,models,backup,router,signal,invok
  }
  }
  const text=await invoke(who,m,prompt,signal);signal.throwIfAborted();t.text=text;t.status='完成';return text}
- catch(e){t.status='失败';t.error=e.message;throw e}finally{t.end=Date.now();update()}
+ catch(e){t.status=signal.aborted?'已中断':'失败';t.error=signal.aborted?'本次调用已中断':e.message;throw e}finally{t.end=Date.now();update()}
  }
  if(checkpoint)return require('./takeover14.cjs').takeover({router,models,backup,preferred,exclude,signal,request,log:(k,v)=>note(k,task+' · '+v)})
  return router.route([preferred,...pool].filter(m=>pool.includes(m)),request,signal,exclude)

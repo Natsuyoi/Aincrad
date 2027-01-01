@@ -18,7 +18,7 @@ function dispatch32(jobs,done,locked,a){
  else throw Error('无效的调度选项')
  return next
 }
-function clean32(t){for(const k of ['manual25','hold32','rev32','priority32','members32'])delete t[k]}
+function clean32(t){for(const k of ['manual25','hold32','rev32','priority32','members32','handoff33','lease33','stopping33'])delete t[k]}
 function validate(jobs,paths){
  if(!Array.isArray(jobs)||!jobs.length||jobs.length>8)throw Error('任务数应为 1–8')
  const ids=new Set()
@@ -100,7 +100,8 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  const r=cp.done[t.id]
  if(!/^[a-f0-9]{40,64}$/.test(r.sha)||!/^worker-[a-f0-9-]{10}$/.test(r.worker)||digest(await git(mirror,'show',r.sha+':'+t.file))!==r.hash)throw Error('子任务提交失效，已停止')
  }
- const publish=()=>note('任务图',JSON.stringify(jobs.map(t=>({...t,members32:models.slice(0,2)}))))
+ const live33=new Map()
+ const publish=()=>note('任务图',JSON.stringify(jobs.map(t=>({...t,lease33:live33.get(t.id)?.pending?undefined:live33.get(t.id)?.token,stopping33:!!live33.get(t.id)?.pending,members32:models.slice(0,2)}))))
  publish()
  const format='仅输出 JSON {"edits":[{"old":"当前文件中唯一、精确的片段","new":"替换内容"}]}。不使用代码围栏。所有 edits 对照同一份原始文件，不重叠；遇到重复可附加 line（从 1 开始，old 必须从行首精确匹配）。不写省略号。'
  const pool=async(items,fn)=>{
@@ -152,6 +153,20 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  const locked25=new Set()
  const handle32=(text,mode,anchor)=>{
  signal.throwIfAborted()
+ if(mode==='handoff33'){
+  const lease=live33.get(anchor?.id)
+  if(!lease||lease.token!==anchor.token||lease.pending||![-1,0,1].includes(anchor.value))throw Error('调用已结束或已接管')
+  const t=lease.task
+  const prev={...t}
+  if(anchor.value!==-1)t.model=anchor.value
+  t.handoff33=(t.handoff33||0)+1
+  t.hold32=anchor.value===-1;t.rev32=(t.rev32||0)+1
+  try{checkpoint()}catch(err){Object.assign(t,prev);for(const k of Object.keys(t))if(!(k in prev))delete t[k];throw err}
+  lease.pending=true
+  lease.controller.abort();publish()
+  note('中断派发',t.id+' · '+(t.hold32?'暂停等待':'下一批由 '+models[t.model]+' 接管'))
+  return true
+ }
  if(mode==='dispatch32'){
   const next=dispatch32(jobs,cp.done,locked25,anchor)
   const index=jobs.findIndex(t=>t.id===next.id),old=jobs[index]
@@ -244,14 +259,28 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  await lock(mirror,signal,()=>git(mirror,'worktree','add','--detach',worker,commit))
  const deps=ancestors(t),input=await combine(t.file,deps)
  const info=t.needs.map(k=>k+': '+cp.done[k].diff.slice(0,1900)).join('\n')
+ const lease={task:t,token:crypto.randomUUID(),controller:new AbortController()}
+ const local=AbortSignal.any([signal,lease.controller.signal])
+ live33.set(t.id,lease);publish()
+ note('独立工作树 '+t.id,path.basename(worker)+' · '+commit.slice(0,10))
  const idx=t.model===1?1:0
  let reason='',out,final
+ try{
  for(let a=0;a<2;a++){
  const pick=a?1-idx:idx
  if(a)note('重新派单 '+t.id,models[idx]+' → '+models[pick]+' · 编辑校验失败')
- out=await ask((a?'补丁重试 ':'开发 ')+t.id,pick?'c':'b',models[pick],format+'\n总目标：'+goal+'\n契约：'+cp.plan.contract+'\n仅实现：'+t.brief+'\n依赖变更：'+info+'\n'+reason+'\n文件 '+t.file+'\n'+input)
+ out=await ask((a?'补丁重试 ':'开发 ')+t.id,pick?'c':'b',models[pick],format+'\n总目标：'+goal+'\n契约：'+cp.plan.contract+'\n仅实现：'+t.brief+'\n依赖变更：'+info+'\n'+reason+'\n文件 '+t.file+'\n'+input,[],local)
+ local.throwIfAborted()
  try{final=change(input,out.text);break}catch(e){reason=e.message+'。重新给出全部编辑。避免手抄正则，优先选择相邻普通行。行号索引：'+input.split('\n').map((x,i)=>(i+1)+':'+x.slice(0,50)).join('\n').slice(0,6400)}
  }
+ }catch(err){
+  if(!lease.pending||signal.aborted)throw err
+  live33.delete(t.id);locked25.delete(t.id)
+  if(!(await git(worker,'status','--porcelain')).trim())await lock(mirror,signal,()=>git(mirror,'worktree','remove',worker)).catch(()=>note('保留工作树',path.basename(worker)))
+  note('已中断 '+t.id,'旧回复不再写入；保留其他分支')
+  publish();return
+ }finally{live33.delete(t.id)}
+ publish()
  if(!final)throw Error(t.id+' '+reason)
  fs.writeFileSync(checked(worker,t.file),final)
  const diff=await git(worker,'diff','--no-ext-diff','--no-color','--',t.file)
@@ -260,7 +289,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  await git(worker,'-c','user.name=Aincrad','-c','user.email=preview@localhost','commit','-qm',t.id)
  const sha=(await git(worker,'rev-parse','HEAD')).trim()
  cp.done[t.id]={before:input,sha,hash:digest(await git(mirror,'show',sha+':'+t.file)),diff,model:out.model,worker:path.basename(worker)}
- note('分支版本 '+t.id,sha);checkpoint();note('已保存 '+t.id,path.basename(worker)+' · '+sha.slice(0,9)+' · '+t.file)
+ note('分支版本 '+t.id,sha);checkpoint();if(t.handoff33)note('接管已保存 '+t.id,out.model+' · '+sha.slice(0,10));note('已保存 '+t.id,path.basename(worker)+' · '+sha.slice(0,9)+' · '+t.file)
  })
  }
  }
@@ -288,7 +317,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(!cp.integrated[k])writeChecked(k,orig[k],results[k])
  }
  if(test&&fixture.fault)fixture.fault(dir,writeChecked,note)
- cp.merged=true;checkpoint();note('三方合并',paths.join('\n'))
+ cp.merged=true;checkpoint();note('三方合并',paths.join('\n'));note('合并来源',jobs.map(t=>t.id+' · '+cp.done[t.id].sha.slice(0,10)+' → '+t.file).join('\n'))
  }
  const evidence=[]
  const report=(name,r)=>{log(name,r);evidence.push(name+': '+r.code+' '+(r.stdout+r.stderr).replaceAll(holder,'<workspace>').slice(-1200))}
