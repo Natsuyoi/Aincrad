@@ -44,8 +44,8 @@ function parse34(v){
  if(!m)return legacy().parseSkill(v.text)
  const description=m[2].replace(/^[>|]-?\n/,'').trim().replace(/\s+/g,' ')
  const body=m[3].trim()
- if(!description||description.length>512||!body||body.length>4800||v.text.includes('\0'))throw Error('技能说明或正文无效')
- return {kind:'skill',name:m[1],description,body}
+ if(!description||description.length>1024||!body||body.length>4800||v.text.includes('\0'))throw Error('技能说明或正文无效')
+ return {kind:'skill',name:m[1],description:description.length>512?description.slice(0,509)+'…':description,body}
 }
 async function download34(url,sha){
  if(typeof url!=='string'||url.length>480||!/^https:\/\/raw\.githubusercontent\.com\/[\w-]+\/[\w.-]+\/[a-f0-9]{40}\/(?:[\w.-]+\/)*[\w.-]+\.md$/.test(url)||url.split('/').some(x=>x==='.'||x==='..'))throw Error('只允许 GitHub 固定提交的 Markdown 原文链接')
@@ -62,11 +62,31 @@ async function download34(url,sha){
  if(createHash('sha256').update(data).digest('hex')!==sha)throw Error('摘要不符，已拒绝')
  return new TextDecoder('utf-8',{fatal:true}).decode(data)
 }
+const catalog35=[
+ {
+  "name": "jira-tickets",
+  "title": "Jira 工单",
+  "url": "https://raw.githubusercontent.com/stablyai/orca/6024f924f803b91749efe5deed5d4758b693bce3/skills/jira-tickets/SKILL.md",
+  "sha": "f7d00f6792ea5e926456e7219bdb54626ae40ad987392cacbfc20401124f157c"
+ },
+ {
+  "name": "linear-tickets",
+  "title": "Linear 工单",
+  "url": "https://raw.githubusercontent.com/stablyai/orca/6024f924f803b91749efe5deed5d4758b693bce3/skills/linear-tickets/SKILL.md",
+  "sha": "86c41dbe2f405ba7452320d94bfab7602f30a7c6f80269a055ab5f2d78db81c2"
+ },
+ {
+  "name": "orca-cli",
+  "title": "Orca 命令行",
+  "url": "https://raw.githubusercontent.com/stablyai/orca/6024f924f803b91749efe5deed5d4758b693bce3/skills/orca-cli/SKILL.md",
+  "sha": "237d240fc132391f2e90f3df1bdfcbc27e35ec5b9fe43646e950c2deb6cb1b22"
+ }
+]
 function create({db,refresh,normalize,valid}){
  db.exec('CREATE TABLE IF NOT EXISTS hub19(id TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS audit19(id TEXT PRIMARY KEY,at INTEGER,member TEXT,task TEXT,plugin TEXT,status TEXT)')
  const list=()=>db.prepare('SELECT body FROM hub19 ORDER BY rowid').all().map(r=>JSON.parse(r.body))
  const queue=new Map()
- const state=()=>({items:list().map(({body,previous33,...x})=>({...x,rollback33:!!previous33})),pending:[...queue.values()].map(x=>x.request),audit:db.prepare('SELECT * FROM audit19 ORDER BY rowid DESC LIMIT 15').all()})
+ const state=()=>({catalog35,items:list().map(({body,previous33,...x})=>({...x,rollback33:!!previous33})),pending:[...queue.values()].map(x=>x.request),audit:db.prepare('SELECT * FROM audit19 ORDER BY rowid DESC LIMIT 15').all()})
  const get=id=>list().find(x=>x.id===id)
  function record33(x,action){
   db.prepare('INSERT INTO audit19 VALUES(?,?,?,?,?,?)').run(randomUUID(),Date.now(),'admin','policy',x.name,action+' · r'+(x.release33||1)+' · '+(x.enabled?'启用':'停用')+' · '+(x.project?'限定项目':'未限定项目')+' · '+(x.members.join('、')||'无授权成员'))

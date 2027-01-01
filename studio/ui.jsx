@@ -221,6 +221,19 @@ function layers24(view){
  }
  return {levels,unresolved:[...left.keys()]}
 }
+function Paths35({levels,nodes,selected}){
+ const coords=new Map()
+ levels.forEach((ids,i)=>ids.forEach((id,j)=>coords.set(id,[i*164,31+j*48])))
+ const height=Math.max(1,...levels.map(a=>a.length))*48+30
+ return <svg aria-hidden="true" width={levels.length*164} height={height} className="paths35">
+ {[...coords].flatMap(([id,[x,y]])=>nodes.get(id).needs.map(src=>{
+  if(!coords.has(src))return null
+  const [a,b]=coords.get(src),start=a+128,mid=(start+x)/2
+  const active=selected?.id===id||selected?.id===src
+  return <path key={src+':'+id} className={active?'lit35':''} d={'M'+start+' '+(b+18)+' C'+mid+' '+(b+18)+' '+mid+' '+(y+18)+' '+(x-3)+' '+(y+18)+' m-5 -4 l5 4 -5 4'}/>
+ }))}
+ </svg>
+}
 function Progress8({row,canEdit=false,draft}){
  const drag25=useRef(null)
  const [edgeMsg25,edgeNote25]=useState('')
@@ -340,16 +353,17 @@ function Progress8({row,canEdit=false,draft}){
  }} aria-pressed={selected?.id===j.id} title={j.file} onClick={()=>{Bucket29(null);filter22(false);scopeTo24(selected?.id===j.id?null:{row:row.id,id:j.id})}}>
  <b>{j.id}</b><span>{j.file.split('/').pop()}</span>
  <small>{j.stopping33?'等待旧调用结束 · ':j.hold32?'已暂停 · ':j.priority32===1?'优先 · ':j.priority32===-1?'稍后 · ':''}{j.owner||j.members32?.[j.model===1?1:0]||'未派发'}{j.blocked.length?' · 等待 '+j.blocked.join('、'):''}</small>
- </button>)}</section>)}</div>:<div className="flow24">{[...levels,...(unresolved.length?[unresolved]:[])].map((ids,i)=><div key={i} className="level24">
+ </button>)}</section>)}</div>:<div className="flow24 map35"><Paths35 {...{levels,nodes,selected}}/>{[...levels,...(unresolved.length?[unresolved]:[])].map((ids,i)=><div key={i} className="level24">
  <small>{ids===unresolved?'依赖异常':i?'→ 第 '+(i+1)+' 批':'起点'}</small>
  {ids.map(id=>{const j=nodes.get(id);return <button style={lane29&&lane29[0]!==j.state?{opacity:.55}:undefined} key={id} type="button" data-state22={j.state}
- {...drag31(id)} aria-pressed={selected?.id===id} title={j.file+' · '+j.state} onClick={()=>{Bucket29(null);filter22(false);scopeTo24(selected?.id===id?null:{row:row.id,id})}}>{j.id} · {j.state}</button>})}</div>)}</div>}
+ {...drag31(id)} aria-pressed={selected?.id===id} title={j.file+' · '+j.state+' · 前置：'+(j.needs.join('、')||'无')} onClick={()=>{Bucket29(null);filter22(false);scopeTo24(selected?.id===id?null:{row:row.id,id})}}>{j.id} · {j.state}</button>})}</div>)}</div>}
   {board30&&canEdit&&<div className="dispatch32"><small>拖入或选中后点击</small>
  {slot32('priority',1,'优先')}{slot32('priority',0,'普通')}{slot32('priority',-1,'稍后')}
  {view[0]?.members32?.slice(0,2).map((m,i)=>slot32('model',i,(i?'② ':'① ')+m))}
   {selected?.stopping33&&<small role="status">正在中断，旧回复不会写入</small>}{selected?.lease33&&<><button data-cut33="" onClick={()=>handoff33(selected,-1)}>中断并暂停</button><small>选择成员会中断本次生成，下一批重新执行</small></>}
  {!selected?.lease33&&available32(selected)&&<button data-hold32="" onClick={()=>adjust32(selected.id,'hold',!selected.hold32,selected.rev32||0)}>{selected.hold32?'恢复派发':'暂停派发'}</button>}
  </div>}
+ {!board30&&selected&&<small className="edge25">前置 {selected.needs.join('、')||'无'}　→　{selected.id}　→　后续 {view.filter(t=>t.needs.includes(selected.id)).map(t=>t.id).join('、')||'无'}</small>}
  {canEdit&&<small className="edge25">{board30?'拖动卡片到后续任务以添加依赖，点击查看关联':'拖动前置任务到未派发任务，或选中后指定后续任务'}</small>}
  {canEdit&&selected&&<select aria-label="添加后续任务" value="" onChange={ev=>edit25(selected.id,ev.target.value)}>
  <option value="" disabled>添加后续任务…</option>

@@ -3,6 +3,11 @@ const {root,git,checked,command}=require('./stack6.cjs')
 const {change,guard}=require('./edits111.cjs')
 const {json,backend}=require('./orchestrator.cjs')
 const digest=s=>crypto.createHash('sha256').update(s).digest('hex')
+function failure35(lines){
+ const failed=lines.filter(line=>/^[^:\n]+: (?:[1-9]\d*|timeout|ETIMEDOUT|ENOENT|EACCES)\b/.test(line))
+ const signature=digest(failed.map(x=>x.replace(/\b\d+(?:\.\d+)?(?:ms|s)\b/g,'#').replace(/wt-[\w-]{6}/g,'wt')).join('\n'))
+ return {failed,signature}
+}
 function repair31(current,next,history=[]){
  if(!next.trim()||next===current||history.includes(digest(next)))throw Error('修订无变化或退回已失败版本，请换一种修复方式')
  return next
@@ -371,7 +376,18 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(ctx.tools14!==true)note('终端已禁用','仅运行原有开发验证')
  evidence.push(...tty)
  note('闭环阶段','第 '+(cp.round+1)+' 轮 · 自动测试')
- const ok=await verify()
+ let ok=await verify()
+ if(ok&&cp.retest35){
+  note('闭环阶段','复核上次交付波动')
+  ok=await verify()
+  if(ok){delete cp.retest35;checkpoint()}
+ }
+ const issue35=failure35(evidence)
+ if(!ok){
+  if(!issue35.failed.length)throw Error('测试中断且缺少失败证据，保留断点')
+  note('失败指纹',issue35.signature.slice(0,10)+' · '+issue35.failed.map(x=>x.split(':')[0]).join(' / '))
+  if(issue35.failed.some(x=>/^[^:]+: (timeout|ENOENT|EACCES|ETIMEDOUT)\b/.test(x)))throw Error('环境异常，保留断点，不自动改写源码')
+ }
  note('闭环阶段',ok?'交叉审查':'测试失败 · 定位责任文件')
  cp.last14=ok?'通过':evidence.at(-1)?.slice(-450)
  const reviews=await pool(paths,async k=>{
@@ -388,7 +404,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  })
  const bad=reviews.filter(r=>!r.approved)
  if(!ok){
-  const failures=evidence.filter(line=>/^[^:]+: [1-9]/.test(line))
+  const failures=issue35.failed
   const matched=reviews.filter(r=>failures.some(line=>line.includes(r.k)))
   for(const r of matched)if(r.approved)bad.push({...r,reason:failures.join('\n')})
   if(!bad.length){
@@ -401,7 +417,13 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
 
  if(ok&&!bad.length){
  note('闭环阶段','交付复测')
- if(!(await verify())||await diff()!==before)throw Error('交付重测不通过')
+ const passed35=await verify()
+ if(await diff()!==before)throw Error('交付复测期间文件变化')
+ if(!passed35){
+  if(cp.retried35===digest(before))throw Error('同一补丁重复波动，保留断点')
+  cp.retried35=digest(before);cp.retest35=true;checkpoint()
+  note('复测退回','同一补丁只允许回到诊断一次');continue
+ }
  const patch=path.join(holder,'changes.patch')
  fs.writeFileSync(patch,before);await git(dir,'apply','--reverse','--check',patch)
  note('Git Diff',before)
@@ -420,7 +442,9 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  const s=read(dir,k)
  let last
  for(let attempt=0;attempt<2;attempt++){
- const preferred=attempt?models.find(m=>backend(m)!==backend(owner)):owner
+ const changeOwner=!!attempt!==(!!cp.failed31?.[k]?.length&&!ok&&cp.signature35===issue35.signature)
+ const preferred=changeOwner?models.find(m=>backend(m)!==backend(owner)):owner
+ if(changeOwner&&!attempt)note('修复接力',k+' · 相同失败再次发生，交由 '+preferred)
  const ans=await ask('修订 '+k,'b',preferred,format+(last?'上次编辑未通过：'+last+'，请改用短且唯一的精确锚点。':'')+'\n'+acceptance(k)+'\n意见仅供参考，不得删掉其他已通过功能：'+reason+'\n'+evidence.join('\n')+'\n'+k+'\n'+s)
  try{return {k,s,after:repair31(s,guard(s,change(s,ans.text),acceptance(k)),cp.failed31?.[k]),model:ans.model}}
  catch(err){if(attempt)throw err;last=err.message;note('修订重派',k+' · '+last)}
@@ -435,7 +459,9 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  cp.failed31[k]=[...(cp.failed31[k]||[]),digest(s)].slice(-2)
  cp.fixed[k]=model;writeChecked(k,s,after)
  }
+ cp.signature35=ok?null:issue35.signature
  cp.round++;checkpoint()
+ note('修复记录','第 '+cp.round+' 次 · '+fixes.map(x=>x.k+' → '+x.model).join(' / '))
  }
 }
-module.exports={balance34,forecast34,dispatch32,repair31,validate,merge,execute,edge25,order27}
+module.exports={failure35,balance34,forecast34,dispatch32,repair31,validate,merge,execute,edge25,order27}

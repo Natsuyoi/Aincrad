@@ -105,7 +105,18 @@ async function install25(dir,sig,log){
  }
  if(fs.existsSync(p.join(front,'package.json'))){
  if(!fs.existsSync(p.join(front,'package-lock.json')))throw Error('缺少 package-lock.json')
- await doRun('npm ci',npm(front,['ci','--prefer-offline','--ignore-scripts','--no-audit','--no-fund'],sig))
+ const opts=['--ignore-scripts','--no-audit','--no-fund']
+ const meta=JSON.parse(fs.readFileSync(p.join(front,'package-lock.json'),'utf8'))
+ const deps=Object.entries(meta.packages||{}).filter(([k])=>k)
+ const pinned=deps.length>0&&deps.every(([,item])=>/^sha512-[a-zA-Z0-9+/]+=*$/.test(item.integrity||'')&&/^https:\/\/registry\.npmjs\.org\//.test(item.resolved||''))
+ if(pinned){
+  const local=await npm(front,['ci','--offline',...opts],sig)
+  sig?.throwIfAborted()
+  if(local.code===0){log('npm ci · 共享缓存命中',local);return}
+  if(!/\bENOTCACHED\b/.test(local.stderr))throw Error('离线安装失败：'+local.stderr.slice(-320))
+  log('共享缓存未命中',{code:0,stdout:'按锁文件补齐缺失包，不共享可写目录',stderr:''})
+ }
+ await doRun('npm ci',npm(front,['ci','--prefer-offline',...opts],sig))
  }
 }
 async function suite(dir,sig,log){

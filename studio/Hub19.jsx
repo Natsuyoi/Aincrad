@@ -54,7 +54,13 @@ export function Hub19({s,names,confirmOp}){
  {mode==='store'&&<>
  <small>本地目录 · 安装后默认停用，更新或回退后重新授权</small>
  <Online34 {...{busy,send,confirmOp}}/>
- <input type="search" placeholder="搜索内置工具与技能" aria-label="搜索市场" value={market33} onChange={x=>Market33(x.target.value)}/>
+ {(s.hub19.catalog35||[]).filter(x=>(x.name+x.title+' Orca').toLowerCase().includes(market33.trim().toLowerCase())).map(({name,title,url,sha})=>{
+ const prior=items.find(x=>x.name===name),same=prior?.source34?.sha===sha
+ const foreign=prior&&!same&&!prior.source34?.url?.startsWith('https://raw.githubusercontent.com/stablyai/orca/')
+ return <div className="catalog35" key={name}><span><b>{title}</b><small>Orca · 文本技能 · {sha.slice(0,8)}</small></span>
+ <button disabled={busy||same||foreign} onClick={()=>confirmOp('从 stablyai/orca 下载 '+name+'？仅安装说明，不连接外部账户；安装后停用并清空授权。',()=>send({op:prior?'update32':'install',id:prior?.id,rev:prior?.rev,kind:'skill',remote34:{url,sha}}))}>{same?'已安装':foreign?'同名扩展':prior?'切换版本':'安装'}</button></div>
+ })}
+ <input type="search" placeholder="搜索工具与在线技能" aria-label="搜索市场" value={market33} onChange={x=>Market33(x.target.value)}/>
  <select data-kind19="" aria-label="扩展类型" value={kind} onChange={e=>{K(e.target.value);E('')}}><option value="core">Aincrad 内置工具</option><option value="skill">导入 SKILL.md</option><option value="http">连接本机 MCP 服务</option></select>
  {kind==='core'?<>
  {[['Aincrad Project','模块依赖、测试清单与 CLI 契约','core'],['regression','缺陷定位和回归验证'],['refactor','保持接口兼容的模块重构'],['cli','命令行参数与边界检查']].filter(([n,d])=>(n+' '+d).toLowerCase().includes(market33.trim().toLowerCase())).map(([n,d,k])=><div className="item19" key={n}><span className="grow"><strong>{n}</strong><small>{d}</small></span>
