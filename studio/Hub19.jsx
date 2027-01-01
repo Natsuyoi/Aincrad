@@ -30,7 +30,7 @@ export function Hub19({s,names,confirmOp}){
  async function send(v){
   B(true);E('')
   try{const result=await desk.call('hub19',v)
-   if(v.op==='install'||v.op==='update32'||v.op==='rollback33')go('edit',result)
+   if(v.op==='auto37'||v.op==='install'||v.op==='update32'||v.op==='rollback33')go('edit',result)
    else go('installed')
   }catch(e){E(e.message.split('Error: ').pop())}finally{B(false)}
  }
@@ -85,6 +85,7 @@ function Editor({s,names,item,busy,send,confirmOp}){
  const update=patch=>set({...v,...patch})
  return <>
  <strong>{v.name} · r{v.release33||1}</strong>
+ {v.source34?.url?.startsWith('https://raw.githubusercontent.com/stablyai/orca/')&&s.hub19.catalog35?.some(x=>x.name===v.name)&&<button disabled={busy} onClick={()=>confirmOp('仅跟随工作台内置的固定版本。更新后停用并撤权，回退会取消订阅。',()=>send({op:'auto37',id:v.id,rev:v.rev,value:!v.auto37}))}>{v.auto37?'关闭目录自动更新':'订阅目录自动更新'}</button>}
  {!!v.history36?.length&&<details><summary>版本记录 · {v.history36.length}</summary>
  {v.history36.map(x=><div key={x.hash} className="catalog35"><span>r{x.release}<small>{x.hash.slice(0,12)}</small></span><button disabled={busy} onClick={()=>confirmOp('切换到 r'+x.release+'？扩展将停用，需重新授权。',()=>send({op:'rollback33',id:v.id,rev:v.rev,hash36:x.hash}))}>恢复此版</button></div>)}</details>}
  {v.rollback33&&<button disabled={busy} onClick={()=>confirmOp('回退上一版并清空当前授权？',()=>send({op:'rollback33',id:v.id,rev:v.rev}))}>回退上一版</button>}

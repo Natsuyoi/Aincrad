@@ -282,6 +282,26 @@ async function next(thread){
  if(['completed','failed','blocked'].includes(settled))notify24({kind:'settled',status:settled,...summary24()})
  gates15.delete(j.id);additions.delete(j.id);inputs.delete(j.id);pendingImages.delete(j.id);delete partials[j.id];running.delete(thread);refresh();setImmediate(()=>next(thread))}
 }
+let locked27=false,sleeping27=false
+let ticking37=false,closed37=false
+async function tick37(){
+ if(ticking37||closed37||sleeping27||locked27)return
+ ticking37=true
+ try{
+  const job=all("SELECT t.*,r.body,p.folder,h.archived FROM tasks t JOIN resume8 r ON r.task=t.id LEFT JOIN threads h ON h.id=t.thread LEFT JOIN projects p ON p.id=h.project WHERE t.status='pending' AND t.answer GLOB '[0-9]*' AND CAST(t.answer AS INTEGER)<=? ORDER BY CAST(t.answer AS INTEGER),t.rowid LIMIT 1",Date.now())[0]
+  if(!job||running.has(job.thread)||running.size>=2)return
+  const stop=why=>{run("UPDATE tasks SET status='blocked',answer=? WHERE id=? AND status='pending'",why,job.id);refresh()}
+  const {ctx}=JSON.parse(job.body)
+  if(!ctx.auto||ctx.due37!==Number(job.answer)||job.archived||job.folder!==ctx.folder||Date.now()-ctx.due37>3600000)return stop('计划已过期或项目变化，请重新确认')
+  if(![job.model,...JSON.parse(job.other)].every(m=>models.includes(m)))return stop('计划模型不可用，请重新确认')
+  let head
+  try{head=(await stack.git(ctx.folder,'rev-parse','HEAD')).trim()}catch{}
+  if(closed37||sleeping27||locked27)return
+  if(head!==ctx.commit)return stop('计划基线已变化，请重新确认')
+  if(!run("UPDATE tasks SET status='ready',answer='' WHERE id=? AND status='pending' AND answer=? AND EXISTS(SELECT 1 FROM threads h JOIN projects p ON p.id=h.project WHERE h.id=? AND h.archived=0 AND p.folder=?)",job.id,job.answer,job.thread,ctx.folder).changes)return
+  inputs.set(job.id,ctx);next(job.thread);refresh()
+ }finally{ticking37=false}
+}
 async function handle(op,v,internal=false,owner=win){
  const win=owner
  if(op==='cache24'){
@@ -293,7 +313,10 @@ async function handle(op,v,internal=false,owner=win){
    if(answer.response===1&&!owner.isDestroyed()&&!running.size)await session.clearCache()
   }
   const disk=await fs.promises.statfs(profile).catch(()=>null)
-  return {diskMiB:disk?Math.floor(disk.bavail*disk.bsize/1048576):null,bytes:await session.getCacheSize(),jobs:running.size,free:Math.floor(require('node:os').freemem()/1048576)}
+  const queues37=all("SELECT status,count(*) AS n FROM tasks WHERE status IN ('pending','ready','dispatched') GROUP BY status")
+  const items37=hub.state().items
+  const resources37={queue:Object.fromEntries(queues37.map(t=>[t.status,t.n])),snapshots:all('SELECT count(*) AS n FROM resume8')[0].n,enabled:items37.filter(x=>x.enabled).length,updates:items37.filter(x=>x.auto37).length}
+  return {resources37,diskMiB:disk?Math.floor(disk.bavail*disk.bsize/1048576):null,bytes:await session.getCacheSize(),jobs:running.size,free:Math.floor(require('node:os').freemem()/1048576)}
  }
  if(op==='assistant.get')return {instructions:preference(),placeholder:assistantDefault}
  if(op==='assistant.set'){
@@ -546,7 +569,11 @@ async function handle(op,v,internal=false,owner=win){
  if(op==='copy')return clipboard.writeText(String(v))
  if(op==='note'&&(Object.hasOwn(role,v.member)||roster.list().some(m=>m.id===v.member))&&v.body.trim()){run('INSERT INTO notes VALUES(?,?,?)',uuid(),v.member,v.body.trim().slice(0,500));refresh();return}
  if(op==='forget'){run('DELETE FROM notes WHERE id=?',v);refresh();return}
- if(op==='stop'){inputs.delete(v);pendingImages.delete(v);const j=all('SELECT * FROM tasks WHERE id=?',v)[0];if(j?.status==='dispatched')running.get(j.thread)?.abort();else run("UPDATE tasks SET status='blocked',answer='已取消' WHERE status='ready' AND id=?",v);refresh();return}
+ if(op==='stop'){
+ if(run("UPDATE tasks SET status='blocked',answer='计划已取消' WHERE id=? AND status='pending'",v).changes){
+  run('DELETE FROM resume8 WHERE task=?',v);refresh();return true
+ }
+ inputs.delete(v);pendingImages.delete(v);const j=all('SELECT * FROM tasks WHERE id=?',v)[0];if(j?.status==='dispatched')running.get(j.thread)?.abort();else run("UPDATE tasks SET status='blocked',answer='已取消' WHERE status='ready' AND id=?",v);refresh();return}
  if(op==='resume8'){
  const job=all("SELECT t.*,r.body FROM tasks t JOIN resume8 r ON t.id=r.task WHERE t.id=? AND t.status IN ('failed','blocked')",v)[0]
  if(!job||running.has(job.thread))throw Error('当前不可续跑')
@@ -566,6 +593,8 @@ async function handle(op,v,internal=false,owner=win){
  inputs.set(v,ctx);next(job.thread);refresh();return true
  }
  if(op==='send'){
+ const due37=v.due37||0
+ if(due37&&(!Number.isSafeInteger(due37)||due37<=Date.now()||due37>Date.now()+30*86400000||v.rag18||v.tools19||v.image||v.smart20||!v.team||!v.project||v.question.startsWith('/')))throw Error('请选固定模型、关闭资料和插件，预约未来 30 天内的开发任务')
  const custom=roster.list().find(p=>p.id===v.member)
  if(custom&&v.image)throw Error('自建成员仅支持文本')
  if(custom)v.model=custom.model
@@ -600,6 +629,7 @@ async function handle(op,v,internal=false,owner=win){
   if(choice.response!==1)throw Error('已取消知识引用')
  }
  const autonomous=v.team&&v.member==='a'&&!v.question.startsWith('/')&&all("SELECT project FROM threads WHERE id=?",v.thread)[0]?.project
+ if(due37&&!autonomous)throw Error('仅项目开发支持定时执行')
  if(autonomous||/^\/(dev|stack) /.test(v.question)){
  if(!v.team||v.member!=='a'||v.image)throw Error('开发任务需要在 Asuna 自动协作中发送')
  const p=all('SELECT projects.* FROM projects JOIN threads ON projects.id=threads.project WHERE threads.id=?',v.thread)[0]
@@ -607,6 +637,10 @@ async function handle(op,v,internal=false,owner=win){
  const full=autonomous?await auto.prepare(p.folder,v.question):v.question.startsWith('/stack ')?await stack.prepare(p.folder,v.question):null
  const snap=full?null:dev.snapshot(p.folder)
  if(autonomous){full.decision20=decision20;full.tools19=v.tools19===true;full.refs18=refs18;full.crew17=selection;full.tools14=v.tools14===true;full.resume14=v.resume14===true}
+ if(due37){
+  if(!test&&(await dialog.showMessageBox(owner,{buttons:['取消','授权一次定时执行'],defaultId:0,cancelId:0,message:'允许工作台在后台执行本次任务？',detail:new Date(due37).toLocaleString()+' · '+p.folder+' · '+full.commit.slice(0,10)+'\n'+v.question+'\n'+[v.model,...JSON.parse(other)].join(' / ')+'。重启后仍有效，超时一小时失效。'})).response!==1)throw Error('未授权定时执行')
+  full.due37=due37
+ }
  const grant=autonomous&&!selection.length?JSON.stringify([p.id,p.folder,full.commit,v.model,other,full.tools14,full.resume14]):null
  if(autonomous&&['review','guided'].includes(v.mode15)){
  full.mode15=v.mode15
@@ -630,12 +664,18 @@ async function handle(op,v,internal=false,owner=win){
  v.question='〔图片〕'+v.question
  }
  if(decision20||refs18.length||v.tools19)inputs.set(taskId,{...inputs.get(taskId),refs18,decision20,tools19:v.tools19===true})
- run('INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?,?)',taskId,v.thread,old?.title||abbreviateOrchestrationText(v.question),v.member,v.question,v.model,other||'',+v.team,'ready','','[]')
+ if(due37&&Date.now()>=due37){inputs.delete(taskId);throw Error('授权时预约已到期，请重新选择时间')}
+ if(due37)db.exec('BEGIN IMMEDIATE')
+ try{
+ run('INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?,?)',taskId,v.thread,old?.title||abbreviateOrchestrationText(v.question),v.member,v.question,v.model,other||'',+v.team,due37?'pending':'ready',due37?String(due37):'','[]')
  if(autonomous){
  const ctx=inputs.get(taskId)
  run('INSERT INTO resume8 VALUES(?,?)',taskId,JSON.stringify({ctx}))
  }
- next(v.thread);refresh();return true
+ if(due37)db.exec('COMMIT')
+ }catch(err){if(due37)db.exec('ROLLBACK');throw err}
+ if(due37)inputs.delete(taskId);else next(v.thread)
+ refresh();return true
  }
  throw Error('不支持的操作')
 }
@@ -739,12 +779,26 @@ app.whenReady().then(async()=>{
  const discovery=scan()
  win=await createStudio()
  const power=createRequire(__filename)('electron').powerMonitor
+ power.on('suspend',()=>{sleeping27=true})
+ power.on('resume',()=>{sleeping27=false})
+ power.on('lock-screen',()=>{locked27=true})
+ power.on('unlock-screen',()=>{locked27=false})
  power.on('suspend',()=>{stopDialogue();localPet.stop()})
  power.on('lock-screen',()=>{stopDialogue();localPet.stop()})
  power.on('resume',()=>{notify24({kind:'wake'});scan().catch(()=>{})})
  if(!test)win.show()
  if(test)console.log('startup',Math.round(process.uptime()*1000),'ms rss',process.memoryUsage().rss)
  await discovery
+ if(!test||process.env.AINCRAD_SCHEDULE37==='1'){
+  if(!test){
+   const sync=()=>{if(!closed37&&!sleeping27&&!locked27&&!running.size)hub.sync37().catch(()=>console.warn('目录更新未完成'))}
+   const refresh37=setInterval(sync,6*3600000);refresh37.unref();sync()
+   app.once('before-quit',()=>clearInterval(refresh37))
+  }
+  const poll=()=>tick37().catch(()=>console.warn('计划检查失败'))
+  const timer=setInterval(poll,test?500:15000);timer.unref();poll()
+  app.once('before-quit',()=>{closed37=true;clearInterval(timer)})
+ }
  if(!test)try{mount24()}catch{console.warn("tray unavailable")}
  for(const r of all("SELECT t.id FROM tasks t JOIN resume8 r ON r.task=t.id WHERE t.status IN ('blocked','failed')")){
  try{await handle('resume8',r.id,true)}catch{ /* keep blocked if project no longer matches */ }

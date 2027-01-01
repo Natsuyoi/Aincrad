@@ -48,7 +48,7 @@ function Avatar({who,large=false,busy=false}){
 }
 const images=new Map()
 const active=j=>j.status==='dispatched'||j.status==='ready'
-const status={dispatched:'执行中',ready:'排队中',completed:'已完成',failed:'失败',blocked:'已停止'}
+const status={pending:'已预约',dispatched:'执行中',ready:'排队中',completed:'已完成',failed:'失败',blocked:'已停止'}
 function Delivery({row}){
  const [text,set]=useState(''),[busy,setBusy]=useState(false)
  const trace=JSON.parse(row.trace)
@@ -96,6 +96,8 @@ function Agent12({s,project,jump,local}){
  const [tools19,Tools19]=useState(false)
  const [auto17,Auto17]=useState(true)
  const [mode15,Mode15]=useState('dev')
+ const [due37,Due37]=useState('')
+ const templates37=[['缺陷修复','guided','先复现并定位根因，再最小修复并补回归测试：'],['并行开发','dev','按接口契约拆分前后端，独立工作树并行开发，合并后联合验收：'],['风险审阅','review','只读检查以下范围，按风险列出文件、证据与复现步骤：']]
  const key12=scope+'agent12:'+project
  const lock=useRef(false)
  const [goal,G]=useState(''),[thread,K]=useState(()=>localStorage[key12]||''),[busy,B]=useState(false),[error,E]=useState('')
@@ -113,13 +115,14 @@ function Agent12({s,project,jump,local}){
  lock.current=true;B(true);E('')
  const key=id()
  try{
- await call('send',{thread:key,project,smart20,tools19,rag18,auto17,mode15,tools14,backup:backup14,resume14,member:'a',model:services[0],other:services[1],team:true,question:goal.trim()})
- localStorage[key12]=key;K(key);G('')
+ if(due37&&(!Number.isFinite(Date.parse(due37))||Date.parse(due37)<=Date.now()))throw Error('请选择未来时间')
+ await call('send',{due37:due37?Date.parse(due37):0,thread:key,project,smart20,tools19,rag18,auto17,mode15,tools14,backup:backup14,resume14,member:'a',model:services[0],other:services[1],team:true,question:goal.trim()})
+ localStorage[key12]=key;K(key);G('');Due37('')
  }catch(err){E(err.message)}finally{lock.current=false;B(false)}
  }
  return <>
  {row&&<><div className="row"><b className="grow clip">{row.question}</b><button onClick={()=>jump(row)}>转到会话 ↗</button></div>
- <div aria-live="polite" className="signal12">{active(row)?running.map(x=>x.model+' · '+x.task).join('　')||events.at(-1)?.task||'准备中':row.status==='completed'?(row.answer?.startsWith('待审批')?'待审批 · 检查补丁后再合入':'已交付'):'已停止 · 在会话中查看原因'}</div>
+ <div aria-live="polite" className="signal12">{row.status==='pending'?'已预约 · '+new Date(+row.answer).toLocaleString():active(row)?running.map(x=>x.model+' · '+x.task).join('　')||events.at(-1)?.task||'准备中':row.status==='completed'?(row.answer?.startsWith('待审批')?'待审批 · 检查补丁后再合入':'已交付'):'已停止 · 在会话中查看原因'}</div>
  {active(row)&&<div className="row"><small className="grow">{s.reviews15?.[row.id]?'已请求暂停 · 当前调用结束后等待':'后台执行中 · 可切换会话或最小化'}</small><Gate15 s={s} row={row}/><button onClick={()=>call('stop',row.id)}>停止任务</button></div>}
  {events.some(t=>t.task==='上下文压缩')&&<details><summary>规划记录 · 已压缩 {events.filter(t=>t.task==='上下文压缩').length} 份上下文</summary>{events.filter(t=>t.task==='上下文压缩').map(t=><p key={t.text}>{t.text}</p>)}</details>}
  {s.accepting?.includes(row.id)&&<Append10 key={row.id} id={row.id} row={row}/>}
@@ -127,7 +130,7 @@ function Agent12({s,project,jump,local}){
  <div className="team14">{[...new Set(events.filter(e=>e.model&&e.model!=='Worktree').map(e=>e.model))].map(m=>{const x=events.findLast(e=>e.model===m);return <div key={m}><strong>{s.people?.find(p=>p.model===m&&events.find(t=>t.task==='Asuna 组队')?.text.includes(p.name+' · '))?.name||m}</strong><small>{terminalSafeLine(x.task)} · {x.status}</small></div>})}</div>
  <Progress8 key={row.id} row={row} draft={t=>G(old=>old?old+'\n'+t:t)} canEdit={s.accepting?.includes(row.id)}/>
  {events.some(x=>x.task?.startsWith('终端 · '))&&<details className="console13"><summary>终端检查</summary>{events.filter(x=>x.task?.startsWith('终端 · ')).slice(-4).map((x,i)=><pre key={i}>{stripTerminalControl(x.text)}</pre>)}</details>}<Review9 row={row}/></>}
-  {row&&!active(row)&&s.recoverable?.includes(row.id)&&<button data-retry32="" onClick={()=>call('resume8',row.id).catch(e=>window.alert(e.message))}>从断点重试</button>}
+  {row&&row.status!=='pending'&&!active(row)&&s.recoverable?.includes(row.id)&&<button data-retry32="" onClick={()=>call('resume8',row.id).catch(e=>window.alert(e.message))}>从断点重试</button>}
  {(!row||!active(row))&&<><small>{quick?'当前工作区 · 不调用模型':'从 HEAD 开始 · '+(auto17?'按职责选两位成员':services.slice(0,2).join(' + ')||'未连接')+' · 不包含编辑器草稿'}</small>
  {!quick&&<label className="tools14"><input type="checkbox" data-use19="" checked={tools19} onChange={e=>Tools19(e.target.checked)}/>Asuna 自主选用扩展 · 逐次审批</label>}
  {!quick&&<label className="tools14"><input type="checkbox" data-rag18="" checked={rag18} onChange={e=>Rag18(e.target.checked)}/>引用项目知识 · 不含个人记忆</label>}
@@ -135,7 +138,13 @@ function Agent12({s,project,jump,local}){
  {!quick&&<label className="tools14"><input type="checkbox" data-auto17="" checked={auto17} onChange={e=>Auto17(e.target.checked)}/>Asuna 自动组队 · 按职责匹配独立模型</label>}
  {!quick&&<div className="row"><select data-mode15="" aria-label="执行模式" value={mode15} onChange={e=>Mode15(e.target.value)}><option value="dev">直接开发</option><option value="guided">动态规划后开发</option><option value="review">自主审阅 · 只读</option></select><select aria-label="备用服务"  data-backup14="" disabled={smart20} value={smart20?'':backup14} onChange={e=>Backup14(e.target.value)}><option value="">{smart20?'自动备用':'仅限两位成员'}</option>{services.slice(2).map(x=><option key={x} value={x}>{mode15==='dev'?'备用':'总结'} · {x}</option>)}</select><label className="tools14"><input data-resume14="" type="checkbox" checked={resume14} onChange={e=>Resume14(e.target.checked)}/>{mode15==='guided'?'审阅、开发各续跑一次':'重启续跑一次'}</label></div>}
  {!quick&&mode15!=='review'&&<label className="tools14"><input type="checkbox" checked={tools14} onChange={e=>Tools14(e.target.checked)}/>允许只读 Git 终端检查</label>}
- <form className="row" onSubmit={start}><input data-goal12="" className="grow" value={goal} maxLength={6000} placeholder="描述开发需求，或输入「运行测试」「查看代码改动」…" onKeyDown={e=>{e.stopPropagation();if(e.nativeEvent.isComposing&&e.key==='Enter')e.preventDefault()}} onChange={e=>G(e.target.value)}/><button data-run12="" disabled={busy||!goal.trim()}>{({diff:'查看差异',test:'运行测试',install:'安装依赖'})[quick]||(mode15==='review'?'开始审阅':'开始开发')}</button></form></>}
+ {!quick&&<details className="policy14"><summary>工作流模板与定时执行{due37?' · 已设时间':''}</summary>
+ <div className="tools36">{templates37.map(([label,mode,text])=><button type="button" key={mode} onClick={()=>{Mode15(mode);G(old=>text+old.replace(/^(先复现并定位根因|按接口契约拆分前后端|只读检查以下范围)[^：]*：/,''))}}>{label}</button>)}</div>
+ <label>执行一次 <input data-due37="" aria-label="计划时间" type="datetime-local" step="1" value={due37} onChange={x=>Due37(x.target.value)}/></label>
+ <button type="button" onClick={()=>Due37('')}>清除时间</button>
+ <small>工作台需运行。锁屏或休眠时等待，超过一小时失效。定时任务不带知识库或插件。</small></details>}
+ {s.tasks.filter(t=>t.status==='pending'&&s.threads.some(h=>h.id===t.thread&&h.project===project)).map(t=><div className="row" key={t.id}><small className="grow clip">{new Date(+t.answer).toLocaleString()} · {t.question}</small><button onClick={()=>call('stop',t.id)}>取消计划</button></div>)}
+ <form className="row" onSubmit={start}><input data-goal12="" className="grow" value={goal} maxLength={6000} placeholder="描述开发需求，或输入「运行测试」「查看代码改动」…" onKeyDown={e=>{e.stopPropagation();if(e.nativeEvent.isComposing&&e.key==='Enter')e.preventDefault()}} onChange={e=>G(e.target.value)}/><button data-run12="" disabled={busy||!goal.trim()}>{({diff:'查看差异',test:'运行测试',install:'安装依赖'})[quick]||(due37?'预约执行':mode15==='review'?'开始审阅':'开始开发')}</button></form></>}
  <details className="policy14"><summary>工具与授权</summary><p>只读检查限文件清单、差异统计、空白及状态。安装、测试、运行生成代码另按开发授权执行。撤销后，下次启动任务时重新确认，不中止当前任务。</p><button data-revoke14="" onClick={async()=>{try{const n=await call('revoke14',{project});E(n?'已撤销本项目的会话授权':'没有可撤销的授权')}catch(e){E(e.message)}}}>撤销项目授权</button></details>
  {error&&<small role="alert">{error}</small>}
  </>
@@ -481,7 +490,7 @@ function Pane({s,tab,notice,P,U,S,openFork,focus,split,close,focused}){
  <><div className="stream scroll"><div className="center">{rows.filter(j=>j.status!=='ready').map(j=><article key={j.id}><div className="mine"><b>我</b><div className="bubble">{j.question}</div>{tools(j.question)}</div>
  <div className="reply">{!j.team&&JSON.parse(j.trace).some(t=>t.task==='智能路由')&&<details className="refs18"><summary>智能路由 · {j.model}</summary>{JSON.parse(j.trace).filter(t=>['智能路由','自动切换'].includes(t.task)).map(t=><p key={t.task}>{t.text}</p>)}</details>}{JSON.parse(j.trace).filter(t=>t.task==='知识检索'||t.task==='扩展调用'&&t.status!=='待审批').map(t=><div key={t.task} className="refs18">{t.task==='知识检索'?'引用':'工具 · '+t.status} · {t.text}</div>)}<b><small>{j.model}</small><Avatar who={who}/>{names[who]}</b>
   {!!j.team&&<><Open21 row={j}/><Progress8 row={j} canEdit={s.accepting?.includes(j.id)}/>{s.accepting?.includes(j.id)&&<Append10 id={j.id} row={j}/>}<Review9 row={j}/></>}{!!j.team&&!active(j)&&j.status==='completed'&&JSON.parse(j.trace).some(t=>t.task==='Edge · exit 0')&&<button onClick={()=>call('preview7',j.id).catch(e=>notice(e.message))}>查看浏览器验收截图</button>}{!!j.team&&!active(j)&&JSON.parse(j.trace).some(t=>t.work)&&<button className="tint" onClick={()=>window.dispatchEvent(new CustomEvent('bench6',{detail:{task:j.id,project:tab.project}}))}>{j.status==='completed'?'打开交付工作区':'检查工作区'}</button>}{!!j.team&&<details><summary>协作记录 · {JSON.parse(j.trace).length} 条</summary>{JSON.parse(j.trace).map((t,i)=><section key={t.dispatch||i}><strong>{t.task||names[t.id]} · {t.model} · {t.error||t.status}</strong>{t.text&&t.task!=='判断难度'&&<Rich text={/^(已保存|修改中) /.test(t.task)?t.text.split('\n')[0]:t.text}/>}</section>)}</details>}
- {s.partials?.[j.id]&&<div className="bubble"><Rich text={s.partials[j.id]}/></div>}{active(j)?<div className="row"><i/>{status[j.status]}<button onClick={()=>call('stop',j.id)}>取消</button></div>:j.status==='completed'?<><div className="bubble">{j.question.startsWith('/dev ')?<Delivery row={j}/>:<Rich text={j.answer}/>}</div>{tools(j.answer,who,j)}</>:<div className="row">{j.answer}{s.recoverable?.includes(j.id)?<button onClick={()=>call('resume8',j.id).catch(e=>notice(e.message))}><RefreshCw/>断点续跑</button>:<button onClick={()=>j.question.startsWith('〔图片〕')?notice('图片不落盘，请重新粘贴后发送'):send(j)}><RefreshCw/>重试</button>}</div>}</div></article>)}<div ref={end}/></div></div>
+ {s.partials?.[j.id]&&<div className="bubble"><Rich text={s.partials[j.id]}/></div>}{j.status==='pending'?<div className="row">预约 · {new Date(+j.answer).toLocaleString()}<button onClick={()=>call('stop',j.id)}>取消计划</button></div>:active(j)?<div className="row"><i/>{status[j.status]}<button onClick={()=>call('stop',j.id)}>取消</button></div>:j.status==='completed'?<><div className="bubble">{j.question.startsWith('/dev ')?<Delivery row={j}/>:<Rich text={j.answer}/>}</div>{tools(j.answer,who,j)}</>:<div className="row">{j.answer}{s.recoverable?.includes(j.id)?<button onClick={()=>call('resume8',j.id).catch(e=>notice(e.message))}><RefreshCw/>断点续跑</button>:<button onClick={()=>j.question.startsWith('〔图片〕')?notice('图片不落盘，请重新粘贴后发送'):send(j)}><RefreshCw/>重试</button>}</div>}</div></article>)}<div ref={end}/></div></div>
  <footer className="center">{composer}</footer></>}</main>
 }
 function remember(key,val){

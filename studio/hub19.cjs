@@ -97,6 +97,20 @@ function create({db,refresh,normalize,valid}){
  db.exec('CREATE TABLE IF NOT EXISTS hub19(id TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS audit19(id TEXT PRIMARY KEY,at INTEGER,member TEXT,task TEXT,plugin TEXT,status TEXT)')
  const list=()=>db.prepare('SELECT body FROM hub19 ORDER BY rowid').all().map(r=>JSON.parse(r.body))
  const queue=new Map()
+ let busy37=false
+ const source37=x=>catalog35.find(t=>t.name===x.name&&x.kind==='skill'&&x.source34?.url?.startsWith('https://raw.githubusercontent.com/stablyai/orca/'))
+ async function sync37(){
+  if(busy37)return
+  busy37=true
+  try{
+   for(const x of list()){
+    const target=source37(x)
+    if(!target||!x.auto37||target.sha===x.source34.sha)continue
+    try{await handle({op:'update32',kind:'skill',id:x.id,rev:x.rev,remote34:{url:target.url,sha:target.sha}})}
+    catch{if(get(x.id)?.rev===x.rev)record33(x,'自动更新失败 · 原版本保留')}
+   }
+  }finally{busy37=false}
+ }
  const state=()=>({catalog35,items:list().map(({body,previous33,versions36,...x})=>({...x,rollback33:!!previous33,history36:history36({previous33,versions36}).map(({hash,content})=>({hash,release:content.release33||1}))})),pending:[...queue.values()].map(x=>x.request),audit:db.prepare('SELECT * FROM audit19 ORDER BY rowid DESC LIMIT 15').all()})
  const get=id=>list().find(x=>x.id===id)
  function record33(x,action){
@@ -145,6 +159,11 @@ function create({db,refresh,normalize,valid}){
   }
   const item=get(v.id)
   if(!item||item.rev!==v.rev)throw Error('扩展已变化，请刷新')
+  if(v.op==='auto37'){
+   if(!source37(item)||typeof v.value!=='boolean')throw Error('仅限内置目录中的在线技能')
+   write({...item,auto37:v.value},v.value?'订阅目录更新':'停止自动更新')
+   return item.id
+  }
   if(v.op==='rollback33'){
    const versions=history36(item)
    const target=v.hash36?versions.find(x=>x.hash===v.hash36):versions[0]
@@ -152,7 +171,7 @@ function create({db,refresh,normalize,valid}){
    const before=target.content
    if(digest(before)!==target.hash||before.id!==item.id||before.kind!==item.kind||before.name!==item.name)throw Error('版本校验失败')
    const versions36=remember36(item).filter(x=>x.hash!==target.hash)
-   write({...before,id:item.id,versions36,serial36:Math.max(item.serial36||0,item.release33||1),limit:item.limit,enabled:false,members:[],project:'',updated32:Date.now()},'回退并撤权')
+   write({...before,auto37:false,id:item.id,versions36,serial36:Math.max(item.serial36||0,item.release33||1),limit:item.limit,enabled:false,members:[],project:'',updated32:Date.now()},'回退并撤权')
    return item.id
   }
   if(v.op==='update32'){
@@ -263,7 +282,7 @@ function create({db,refresh,normalize,valid}){
    check();audit('完成');return refs
   }catch(e){audit(e.message==='未获批准'?'拒绝':'失败');throw e}
  }
- return {state,handle,run}
+ return {state,handle,run,sync37}
 }
 module.exports={create}
 
