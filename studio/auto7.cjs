@@ -63,10 +63,10 @@ function driver(ctx,Inventory,test){
  index.sort((a,b)=>b.score-a.score)
  const candidates=index.filter(x=>sources.has(x.k)).slice(0,64).map(x=>x.k)
  note('仓库索引',paths.length+' 条 Git 记录 · 读取候选 '+checked+' 项 · '+index.length+' 个源码摘要 · '+bytes+' 字节')
- const q='只返回 JSON {"jobs":[{"id":"api","file":"实际相对路径","needs":[],"brief":"该文件具体职责","model":0}],"contract":"具体字段、文案及样式类约定","api":"app.main:app","buttons":["从首页依次点击的按钮名"],"expect":"最终可见的具体短文本","reason":"依据"}。从源码索引自主选文件。拆成 2 至 6 个任务，id 小写字母，needs 仅含依赖的任务 id，不能循环。每个任务负责一个文件，若两个子任务同一文件须有依赖。契约明确的前后端并行，样式任务依赖界面以匹配类名。model 0 负责后端，1 负责前端。要求徽标时独立修改对应 css。不要修改测试。buttons 只负责初始导航至结果，不要包含导出、筛选。可选 steps 为看到 expect 之后的复杂验收数组 [{op,name,value}]，最多 12 项，op 取 click、fill、check、uncheck、expect、mobile、download；name 为确切控件名，fill 与 download 需提供 value（输入值或下载正文预期子串）。buttons 不超过5个，仅非破坏性操作，参考 smoke 测试；api 为 FastAPI 入口。需求：'+ctx.goal+'\n'+index.map(x=>x.line).join('\n').slice(0,16000)
+ const q='只返回 JSON {"jobs":[{"id":"api","file":"实际相对路径","needs":[],"brief":"该文件具体职责","model":0}],"contract":"具体字段、文案及样式类约定","api":"app.main:app","buttons":["从首页依次点击的按钮名"],"expect":"最终可见的具体短文本","reason":"依据"}。从源码索引自主选文件。拆成 2 至 6 个任务，id 小写字母，needs 仅含依赖的任务 id，不能循环。跨文件任务可添加 parts 数组，每项含 file、brief、model，自动拆成并行前置任务，主任务收尾；合计最多8项，不要重复列出。每个任务负责一个文件，若两个子任务同一文件须有依赖。契约明确的前后端并行，样式任务依赖界面以匹配类名。model 0 负责后端，1 负责前端。要求徽标时独立修改对应 css。不要修改测试。buttons 只负责初始导航至结果，不要包含导出、筛选。可选 steps 为看到 expect 之后的复杂验收数组 [{op,name,value}]，最多 12 项，op 取 click、fill、check、uncheck、expect、mobile、download；name 为确切控件名，fill 与 download 需提供 value（输入值或下载正文预期子串）。buttons 不超过5个，仅非破坏性操作，参考 smoke 测试；api 为 FastAPI 入口。需求：'+ctx.goal+'\n'+index.map(x=>x.line).join('\n').slice(0,16000)
  const raw=await ask('仓库定位','a',model,q)
  plan=json(raw.text)
- require('./graph8.cjs').validate(plan?.jobs,sources)
+ expand34(plan,sources)
  plan.files=[...new Set(plan.jobs.map(j=>j.file))]
  if(!/^[\w.]+:\w+$/.test(plan.api)||!Array.isArray(plan.buttons)||plan.buttons.length>5||!plan.buttons.every(b=>typeof b==='string'&&b.trim()&&b.length<45&&!/删除|发布|付款|注销|购买|delete|publish|pay/i.test(b))||typeof plan.expect!=='string'||!plan.expect.trim())throw Error('浏览器验收计划无效')
  ctx.files.push(...plan.files)
@@ -98,4 +98,19 @@ function driver(ctx,Inventory,test){
  return browser(signal,log)
  }}
 }
-module.exports={driver,prepare}
+function expand34(plan,sources){
+ if(Array.isArray(plan?.jobs)){
+  const expanded=[]
+  for(const t of plan.jobs){
+   if(!Array.isArray(t?.parts)){expanded.push(t);continue}
+   if(!t.parts.length||t.parts.length>3||!Array.isArray(t.needs))throw Error('拆分任务无效')
+   const {parts,...main}=t
+   parts.forEach((p,i)=>expanded.push({id:t.id+'_'+i,file:p.file,brief:p.brief,needs:[...t.needs],model:p.model===1?1:0}))
+   expanded.push({...main,needs:parts.map((_,i)=>t.id+'_'+i)})
+  }
+  plan.jobs=expanded
+ }
+ require('./graph8.cjs').validate(plan?.jobs,sources)
+ return plan.jobs
+}
+module.exports={driver,prepare,expand34}

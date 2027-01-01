@@ -38,6 +38,30 @@ async function snapshot(folder,goal,head){
  }
  return files
 }
+function parse34(v){
+ if(!v.remote34)return legacy().parseSkill(v.text)
+ const m=v.text.replace(/\r\n/g,'\n').match(/^---\nname: ([a-zA-Z][\w-]{0,47})\ndescription: ([^\n]+(?:\n[ \t]+[^\n]+)*)\n---\n([\s\S]+)$/)
+ if(!m)return legacy().parseSkill(v.text)
+ const description=m[2].replace(/^[>|]-?\n/,'').trim().replace(/\s+/g,' ')
+ const body=m[3].trim()
+ if(!description||description.length>512||!body||body.length>4800||v.text.includes('\0'))throw Error('技能说明或正文无效')
+ return {kind:'skill',name:m[1],description,body}
+}
+async function download34(url,sha){
+ if(typeof url!=='string'||url.length>480||!/^https:\/\/raw\.githubusercontent\.com\/[\w-]+\/[\w.-]+\/[a-f0-9]{40}\/(?:[\w.-]+\/)*[\w.-]+\.md$/.test(url)||url.split('/').some(x=>x==='.'||x==='..'))throw Error('只允许 GitHub 固定提交的 Markdown 原文链接')
+ if(typeof sha!=='string'||!/^[a-f0-9]{64}$/.test(sha))throw Error('请填写可信来源的 SHA-256')
+ const res=await fetch(url,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(12000)})
+ if(!res.ok||!res.body){await res.body?.cancel();throw Error('下载失败 '+res.status)}
+ const parts=[];let n=0
+ for await(const chunk of res.body){
+  n+=chunk.length
+  if(n>16000)throw Error('文件过大')
+  parts.push(chunk)
+ }
+ const data=Buffer.concat(parts)
+ if(createHash('sha256').update(data).digest('hex')!==sha)throw Error('摘要不符，已拒绝')
+ return new TextDecoder('utf-8',{fatal:true}).decode(data)
+}
 function create({db,refresh,normalize,valid}){
  db.exec('CREATE TABLE IF NOT EXISTS hub19(id TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS audit19(id TEXT PRIMARY KEY,at INTEGER,member TEXT,task TEXT,plugin TEXT,status TEXT)')
  const list=()=>db.prepare('SELECT body FROM hub19 ORDER BY rowid').all().map(r=>JSON.parse(r.body))
@@ -61,12 +85,17 @@ function create({db,refresh,normalize,valid}){
    if(!q)throw Error('审批已结束')
    q.finish(v.allow===true);return
   }
+  if(v.remote34){
+   if(!['install','update32'].includes(v.op)||v.kind!=='skill')throw Error('仅支持文本技能')
+   const text=await download34(v.remote34.url,v.remote34.sha)
+   v={...v,text}
+  }
   if(v.op==='install'){
    if(list().length>=20)throw Error('最多安装 20 个扩展')
    let x
    if(v.kind==='skill'){
     if(typeof v.text!=='string'||v.text.length>5000||sensitive.test(v.text))throw Error('请检查技能内容')
-    x=legacy().parseSkill(v.text)
+    x=parse34(v)
    }else if(v.kind==='builtin'){
     const skill=legacy().skills.find(s=>s.name===v.name)
     if(!skill)throw Error('无此技能')
@@ -79,6 +108,7 @@ function create({db,refresh,normalize,valid}){
     if(url&&!legacy().valid(x.name))throw Error('请使用英文名称')
    }else throw Error('不支持的类型')
    if(list().some(i=>i.name===x.name||x.url&&x.url===i.url))throw Error('已安装同名扩展或端点')
+   if(v.remote34)x.source34={url:v.remote34.url,sha:v.remote34.sha}
    x.id=randomUUID();x.enabled=false;x.members=[];x.project='';x.limit=1200
    write(x,'安装');return x.id
   }
@@ -94,10 +124,13 @@ function create({db,refresh,normalize,valid}){
    let next
    if(item.kind==='skill'){
     if(typeof v.text!=='string'||!v.text.trim()||v.text.length>5000||sensitive.test(v.text))throw Error('请检查技能内容')
-    const skill=legacy().parseSkill(v.text)
+    const skill=parse34(v)
     if(skill.name!==item.name)throw Error('更新必须保留技能名称')
-    next={...item,...skill}
+    if(item.source34&&!v.remote34)throw Error('在线技能更新须提供新版本链接和摘要')
+    if(v.remote34&&v.remote34.sha===item.source34?.sha)throw Error('已是相同版本')
+    next={...item,...skill,source34:v.remote34?{url:v.remote34.url,sha:v.remote34.sha}:undefined}
    }else{
+    if(v.remote34)throw Error('扩展类型不符')
     const url=item.kind==='http'?endpoint(item.url):''
     const tools=await connect(url,new AbortController().signal,normalize,t=>catalog(t,!url))
     if(JSON.stringify(tools).length>18000||sensitive.test(JSON.stringify(tools)))throw Error('清单过大或含敏感信息')
@@ -116,6 +149,7 @@ function create({db,refresh,normalize,valid}){
   }
   if(v.op!=='save'||!Array.isArray(v.members)||!v.members.every(valid)||![600,1200,2400].includes(v.limit))throw Error('配置无效')
   if(v.project&&!db.prepare('SELECT id FROM projects WHERE id=?').get(v.project))throw Error('项目不存在')
+  if(item.source34&&v.enabled&&(!v.project||v.members.length!==1))throw Error('在线技能必须限定一个项目和一位成员')
   if(item.kind==='core'&&v.enabled&&!v.project)throw Error('本机项目工具需要指定项目')
   write({...item,enabled:v.enabled===true,members:[...new Set(v.members)],project:v.project||'',limit:v.limit})
  }
@@ -197,3 +231,5 @@ function create({db,refresh,normalize,valid}){
  return {state,handle,run}
 }
 module.exports={create}
+
+module.exports.download34=download34

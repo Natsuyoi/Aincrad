@@ -12,13 +12,13 @@ function dispatch32(jobs,done,locked,a){
  if(!t||done[t.id]||locked.has(t.id))throw Error('任务已派发或不存在')
  if(a.rev!==(t.rev32||0))throw Error('任务设置已更新，请刷新')
  const next={...t,rev32:(t.rev32||0)+1}
- if(a.field==='model'&&[0,1].includes(a.value))next.model=a.value
+ if(a.field==='model'&&[0,1].includes(a.value)){next.model=a.value;next.pinned34=true}
  else if(a.field==='priority'&&[-1,0,1].includes(a.value))next.priority32=a.value
  else if(a.field==='hold'&&typeof a.value==='boolean')next.hold32=a.value
  else throw Error('无效的调度选项')
  return next
 }
-function clean32(t){for(const k of ['manual25','hold32','rev32','priority32','members32','handoff33','lease33','stopping33'])delete t[k]}
+function clean32(t){for(const k of ['pinned34','manual25','hold32','rev32','priority32','members32','handoff33','lease33','stopping33'])delete t[k]}
 function validate(jobs,paths){
  if(!Array.isArray(jobs)||!jobs.length||jobs.length>8)throw Error('任务数应为 1–8')
  const ids=new Set()
@@ -77,6 +77,24 @@ async function merge(dir,base,ours,theirs){
  return r.stdout
  }finally{tmp.forEach(f=>fs.unlinkSync(f))}
 }
+function balance34(wave,models,cool,now=Date.now()){
+ const picks=new Map(),used=new Set()
+ for(const t of [...wave].sort((a,b)=>Number(!!b.pinned34)-Number(!!a.pinned34))){
+  let i=t.model===1?1:0
+  if(!t.pinned34&&models[1-i]&&backend(models[i])!==backend(models[1-i])&&
+     (cool.get(models[1-i])||0)<=now&&((cool.get(models[i])>now)||used.has(i)))i=1-i
+  used.add(i);picks.set(t.id,i)
+ }
+ return picks
+}
+async function forecast34(dir,base,items){
+ let text=base
+ for(const {before,after,id} of items){
+  try{text=await merge(dir,before,text,after)}
+  catch(err){if(!err.conflict)throw err;return id}
+ }
+ return null
+}
 async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,map,lock,test,accept=()=>{}}){
  let goal=ctx.goal+(cp.applied?.length?'\n追加要求：'+cp.applied.join('\n'):'')
  const {commit}=ctx,holder=path.dirname(dir),mirror=path.join(holder,'mirror.git')
@@ -100,7 +118,11 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  const r=cp.done[t.id]
  if(!/^[a-f0-9]{40,64}$/.test(r.sha)||!/^worker-[a-f0-9-]{10}$/.test(r.worker)||digest(await git(mirror,'show',r.sha+':'+t.file))!==r.hash)throw Error('子任务提交失效，已停止')
  }
- const live33=new Map()
+ const live33=new Map(),cool34=new Map()
+ for(const file of paths){
+  const siblings=jobs.filter(t=>t.file===file)
+  if(siblings.length>1)note('冲突预测',file+' · 同文件写入 '+siblings.map(x=>x.id).join(' / ')+'，按依赖串行')
+ }
  const publish=()=>note('任务图',JSON.stringify(jobs.map(t=>({...t,lease33:live33.get(t.id)?.pending?undefined:live33.get(t.id)?.token,stopping33:!!live33.get(t.id)?.pending,members32:models.slice(0,2)}))))
  publish()
  const format='仅输出 JSON {"edits":[{"old":"当前文件中唯一、精确的片段","new":"替换内容"}]}。不使用代码围栏。所有 edits 对照同一份原始文件，不重叠；遇到重复可附加 line（从 1 开始，old 必须从行首精确匹配）。不写省略号。'
@@ -158,7 +180,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
   if(!lease||lease.token!==anchor.token||lease.pending||![-1,0,1].includes(anchor.value))throw Error('调用已结束或已接管')
   const t=lease.task
   const prev={...t}
-  if(anchor.value!==-1)t.model=anchor.value
+  if(anchor.value!==-1){t.model=anchor.value;t.pinned34=true}
   t.handoff33=(t.handoff33||0)+1
   t.hold32=anchor.value===-1;t.rev32=(t.rev32||0)+1
   try{checkpoint()}catch(err){Object.assign(t,prev);for(const k of Object.keys(t))if(!(k in prev))delete t[k];throw err}
@@ -250,6 +272,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(!wave.length)throw Error('没有就绪任务')
  order27(wave,jobs,cp.done)
  wave.splice(2)
+ const picks34=balance34(wave,models,cool34)
  if(wave.length>1)note('派发顺序',wave.map(t=>t.id).join(' → ')+' · 优先级 → 依赖链 → 解锁数')
  for(const t of wave)locked25.add(t.id)
  if(wave.length<ready.length)publish()
@@ -263,7 +286,8 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  const local=AbortSignal.any([signal,lease.controller.signal])
  live33.set(t.id,lease);publish()
  note('独立工作树 '+t.id,path.basename(worker)+' · '+commit.slice(0,10))
- const idx=t.model===1?1:0
+ const idx=picks34.get(t.id)
+ if(idx!==(t.model===1?1:0))note('动态调度',t.id+' → '+models[idx]+' · 避开忙碌或冷却中的服务')
  let reason='',out,final
  try{
  for(let a=0;a<2;a++){
@@ -271,6 +295,10 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(a)note('重新派单 '+t.id,models[idx]+' → '+models[pick]+' · 编辑校验失败')
  out=await ask((a?'补丁重试 ':'开发 ')+t.id,pick?'c':'b',models[pick],format+'\n总目标：'+goal+'\n契约：'+cp.plan.contract+'\n仅实现：'+t.brief+'\n依赖变更：'+info+'\n'+reason+'\n文件 '+t.file+'\n'+input,[],local)
  local.throwIfAborted()
+ if(out.model!==models[pick]){
+  cool34.set(models[pick],Date.now()+60000)
+  note('调度冷却',models[pick]+' · 60 秒内优先其他成员')
+ }
  try{final=change(input,out.text);break}catch(e){reason=e.message+'。重新给出全部编辑。避免手抄正则，优先选择相邻普通行。行号索引：'+input.split('\n').map((x,i)=>(i+1)+':'+x.slice(0,50)).join('\n').slice(0,6400)}
  }
  }catch(err){
@@ -303,6 +331,14 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  }
  if(!cp.merged){
  const results={}
+ for(const k of paths){
+  const list=jobs.filter(t=>t.file===k).sort((a,b)=>ancestors(a).length-ancestors(b).length)
+  if(list.length<2)continue
+  const parts=[]
+  for(const t of list)parts.push({id:t.id,before:cp.done[t.id].before,after:await fileResult(t)})
+  const conflict=await forecast34(dir,orig[k],parts)
+  note('合并预检',k+(conflict?' · 冲突来自 '+conflict+'，先协调再写入':' · 可自动合并'))
+ }
  for(const k of paths)results[k]=await combine(k,jobs.slice().sort((a,b)=>ancestors(a).length-ancestors(b).length))
  for(const a of cp.lines14||[]){
  const k=a.filePath,src=results[k],policy=require('./policy14.cjs')
@@ -402,4 +438,4 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  cp.round++;checkpoint()
  }
 }
-module.exports={dispatch32,repair31,validate,merge,execute,edge25,order27}
+module.exports={balance34,forecast34,dispatch32,repair31,validate,merge,execute,edge25,order27}

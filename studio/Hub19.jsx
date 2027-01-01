@@ -2,6 +2,15 @@ import React,{useState} from 'react'
 import {Box,BookOpen,Plus,ChevronLeft,Settings2,Trash2,Check} from 'lucide-react'
 const types={core:'MCP · 本机',skill:'Skill',http:'MCP · HTTP'}
 const starter='---\nname: brief\ndescription: 汇总资料，突出关键数字\n---\n优先回答用户的问题，附上关键数字和来源。'
+function Online34({item,busy,send,confirmOp}){
+ const [url,U]=useState(''),[sha,S]=useState('')
+ return <details><summary>{item?'在线更新':'从 GitHub 安装技能'}</summary>
+ <small>仅 Markdown，不执行代码。使用固定提交和独立核对的摘要；安装后默认停用，仅限单项目、单成员。</small>
+ {item?.source34&&<small style={{overflowWrap:'anywhere'}}>{item.source34.url} · {item.source34.sha}</small>}
+ <input aria-label="固定提交链接" placeholder="https://raw.githubusercontent.com/…/提交号/SKILL.md" value={url} onChange={e=>U(e.target.value.trim())}/>
+ <input aria-label="内容摘要" placeholder="SHA-256" value={sha} onChange={e=>S(e.target.value.trim().toLowerCase())}/>
+ <button disabled={busy||!url||sha.length!==64} onClick={()=>confirmOp('从 GitHub 下载文本技能？更新会清空旧权限。',()=>send({op:item?'update32':'install',kind:'skill',id:item?.id,rev:item?.rev,remote34:{url,sha}}))}>校验并{item?'更新':'安装'}</button></details>
+}
 export function Hub19({s,names,confirmOp}){
  const {items,audit}=s.hub19||{items:[],audit:[]}
  const [mode,M]=useState('installed'),[id,I]=useState(''),[kind,K]=useState('core')
@@ -44,6 +53,7 @@ export function Hub19({s,names,confirmOp}){
  </>}
  {mode==='store'&&<>
  <small>本地目录 · 安装后默认停用，更新或回退后重新授权</small>
+ <Online34 {...{busy,send,confirmOp}}/>
  <input type="search" placeholder="搜索内置工具与技能" aria-label="搜索市场" value={market33} onChange={x=>Market33(x.target.value)}/>
  <select data-kind19="" aria-label="扩展类型" value={kind} onChange={e=>{K(e.target.value);E('')}}><option value="core">Aincrad 内置工具</option><option value="skill">导入 SKILL.md</option><option value="http">连接本机 MCP 服务</option></select>
  {kind==='core'?<>
@@ -71,8 +81,9 @@ function Editor({s,names,item,busy,send,confirmOp}){
  <strong>{v.name} · r{v.release33||1}</strong>
  {v.rollback33&&<button disabled={busy} onClick={()=>confirmOp('回退上一版并清空当前授权？',()=>send({op:'rollback33',id:v.id,rev:v.rev}))}>回退上一版</button>}
  <details><summary>{v.kind==='skill'?'更新技能':'刷新工具清单'}{v.updated32?' · '+new Date(v.updated32).toLocaleDateString():''}</summary>
- {v.kind==='skill'&&<textarea aria-label="新版技能" placeholder="粘贴同名技能的新版本" value={body32} onChange={e=>Body32(e.target.value)}/>}
- <button disabled={busy||v.kind==='skill'&&!body32.trim()} onClick={()=>confirmOp('更新后将停用扩展并清空授权，需重新审核。',()=>send({op:'update32',id:v.id,rev:v.rev,text:body32}))}>更新并重审权限</button></details><small>{v.url||v.description||types[v.kind]}</small>
+ {v.kind==='skill'&&<Online34 item={v} {...{busy,send,confirmOp}}/>}
+ {v.kind==='skill'&&!v.source34&&<textarea aria-label="新版技能" placeholder="粘贴同名技能的新版本" value={body32} onChange={e=>Body32(e.target.value)}/>}
+ {!v.source34&&<button disabled={busy||v.kind==='skill'&&!body32.trim()} onClick={()=>confirmOp('更新后将停用扩展并清空授权，需重新审核。',()=>send({op:'update32',id:v.id,rev:v.rev,text:body32}))}>更新并重审权限</button>}</details><small>{v.url||v.description||types[v.kind]}</small>
  {v.tools?.map(t=><details key={t.name}><summary>{t.name}</summary><small>{t.description}</small></details>)}
  <label className="row"><span className="grow">启用扩展</span><input data-enable19="" type="checkbox" checked={v.enabled} onChange={e=>update({enabled:e.target.checked})}/></label>
  <small>允许选择的成员</small><div className="members19">{Object.entries(names).map(([id,n])=><button key={id} data-person19={id} className={v.members.includes(id)?'tint':''} onClick={()=>update({members:v.members.includes(id)?v.members.filter(x=>x!==id):[...v.members,id]})}>{n}</button>)}</div>

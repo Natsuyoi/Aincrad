@@ -55,6 +55,12 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  const ref=useRef(),[slots,Slots]=useState([]),[slot,Slot]=useState(-1),[url,Url]=useState(''),[show,Show]=useState(false),[stamp,Stamp]=useState(0),[loading,Loading]=useState(false)
  const drag=useRef(null),tickets=useRef({}),captures=useRef({}),history14=useRef({})
  const [history,History]=useState(null)
+ const [base34,Base34]=useState('main'),[plan34,Plan34]=useState(null),[result34,Result34]=useState('')
+ function move34(i,j){
+  const rows=plan34.rows.slice(),[r]=rows.splice(i,1)
+  if(j>=0)rows.splice(j,0,r)
+  Plan34({...plan34,rows})
+ }
  const [detail33,Detail33]=useState('')
  function inspect33(sha){job(async()=>Detail33(await call('detail33',{id:w.id,sha})))}
  const [log32,Log32]=useState(''),[part32,Part32]=useState(null),[find32,Find32]=useState('')
@@ -309,6 +315,15 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  if(!m)return <div key={i}><code>{line.replaceAll('|','│').replaceAll('\\','╲').replaceAll('/','╱')}</code></div>
  return <button key={i} disabled={busy} onClick={()=>inspect33(m[2])}><code>{m[1].replaceAll('*','●').replaceAll('|','│').replaceAll('\\','╲').replaceAll('/','╱')}</code><b>{m[2]}</b> {m[3]}</button>
  })}</div>}
+ <details><summary>交互式变基 · 保留原分支</summary>
+ <input aria-label="基线分支" value={base34} onChange={e=>{Base34(e.target.value);Plan34(null);Result34('')}}/>
+ <button disabled={busy||dirty} onClick={()=>job(async()=>{Result34('');Plan34(await call('rebase34',{id:w.id,base:base34}))})}>预览提交</button>
+ {plan34&&<><small>按从上到下的顺序重放，重新预览可恢复跳过项。</small>
+ {plan34.rows.map(({sha,title},i)=><div key={sha}>{sha.slice(0,7)} · {title}
+ <button disabled={busy||!i} onClick={()=>move34(i,i-1)}>↑</button><button disabled={busy||i===plan34.rows.length-1} onClick={()=>move34(i,i+1)}>↓</button>
+ <button disabled={busy} onClick={()=>move34(i,-1)}>跳过</button></div>)}
+ <button disabled={busy||dirty||!plan34.rows.length} onClick={()=>job(async()=>{Result34(await call('rebase34',{id:w.id,base:plan34.base,token:plan34.token,order:plan34.rows.map(x=>x.sha)}));Plan34(null)})}>变基到新分支</button></>}
+ {result34&&<small>已创建 {result34}</small>}</details>
  {detail33&&<section><button onClick={()=>Detail33('')}>收起提交详情</button><pre className="graph32">{detail33}</pre></section>}
  {history&&<input aria-label="筛选提交" placeholder="哈希、日期或提交说明" value={find32} onChange={ev=>Find32(ev.target.value)}/>}
  {history&&<ol className="history13">{history.filter(x=>x.join(" ").toLowerCase().includes(find32.toLowerCase())).map(([sha,date,title])=><li key={sha}><button disabled={busy} onClick={()=>inspect33(sha)}><code>{sha}</code></button><span className="clip" title={title}>{title}</span><small>{date}</small></li>)}</ol>}

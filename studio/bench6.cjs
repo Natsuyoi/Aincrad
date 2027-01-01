@@ -43,6 +43,9 @@ async function detail33(dir,sha){
 async function graph32(dir){
  return git(dir,'--no-pager','log','--graph','--oneline','--no-color','--decorate=short','--date-order','-50','--branches','HEAD','--')
 }
+// One native teardown at a time across windows. Keep the main event loop
+// alive until the previous ConPTY exit callback has drained.
+let drainLane34=Promise.resolve()
 module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,terminalSafe,closingTerminals=new Set()}){
  const managed=new Set()
  const opened=new Set(),shells=new Map(),views=new Map()
@@ -55,7 +58,8 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
   shells.delete(id);tickets13.delete(t.ticket)
   if(t.exited)return Promise.resolve()
   t.closing=true
-  const drain=new Promise(resolve=>{
+  const drain=drainLane34.then(()=>new Promise(resolve=>{
+   if(t.exited){resolve();return}
    let settled=false
    const finish=reason=>{
     if(settled)return
@@ -64,10 +68,11 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
     resolve()
    }
    const timeout=setTimeout(()=>{console.error('PTY shutdown timeout',t.child.pid);finish('timeout')},6000)
-   t.child.onExit(()=>setTimeout(()=>finish('exit'),150))
+   t.child.onExit(()=>setTimeout(()=>finish('exit'),400))
    if(t.paused)t.child.resume()
    try{t.child.kill()}catch(err){console.error('PTY shutdown error',err.message)}
-  })
+  }))
+  drainLane34=drain.catch(()=>{})
   retiring.set(id,drain);closingTerminals.add(drain)
   drain.then(()=>{retiring.delete(id);closingTerminals.delete(drain)})
   return drain
@@ -276,6 +281,10 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
  return
  }
  return lockTree(dir,undefined,async()=>{
+ if(action==='rebase34'){
+  if(!managed.has(id))throw Error('仅支持独立工作树')
+  return replay34(dir,v,consent)
+ }
  if(action==='detail33')return detail33(dir,v.sha)
  if(action==='graph32')return graph32(dir)
  if(action==='hunks32'){
@@ -386,3 +395,48 @@ module.exports=function bench({profile,all,run,lockTree,test,win,dialog,app,term
 module.exports.hunks32=hunks32;module.exports.graph32=graph32
 
 module.exports.detail33=detail33
+
+// Replay into a new branch only. Original HEAD, index and worktree remain untouched.
+async function replay34(dir,v,confirm){
+ const read=async(...args)=>(await git(dir,...args)).trim()
+ const base=v.base
+ if(typeof base!=='string'||!/^[a-zA-Z0-9_][a-zA-Z0-9_./-]{0,100}$/.test(base))throw Error('请输入本地基线分支名')
+ await read('check-ref-format','refs/heads/'+base)
+ async function snapshot(){
+  const head=await read('rev-parse','HEAD'),onto=await read('rev-parse','--verify','refs/heads/'+base)
+  if(await read('status','--porcelain'))throw Error('请先提交工作树修改')
+  return {head,onto}
+ }
+ const {head,onto}=await snapshot()
+ const fork=await read('merge-base',head,onto)
+ const raw=await read('log','--format=%H%x09%P%x09%s','-13',fork+'..'+head)
+ if(!raw)throw Error('没有待变基提交')
+ const rows=raw.split('\n').reverse().map(l=>{
+  const [sha,parent,title]=l.split('\t')
+  if(!/^[a-f0-9]{40,64}$/.test(parent))throw Error('仅支持线性历史')
+  return {sha,title}
+ })
+ if(rows.length>12)throw Error('一次最多 12 个提交')
+ const token=hash(JSON.stringify([base,head,onto,rows]))
+ if(!v.order)return {token,base,rows}
+ const order=v.order
+ if(v.token!==token||!Array.isArray(order)||!order.length||order.length>rows.length||
+   new Set(order).size!==order.length||order.some(s=>!rows.some(r=>r.sha===s)))throw Error('计划已变化，请重新预览')
+ const name='aincrad/replay-'+require('crypto').randomUUID().slice(0,10)
+ await confirm(dir,'变基到 '+base+' → 新建 '+name+'，跳过 '+(rows.length-order.length)+' 项。原分支不变。\n'+order.map(s=>s.slice(0,8)).join(' → '))
+ const tmp=p.join(p.dirname(dir),'replay-'+require('crypto').randomUUID())
+ const safe=(cwd,...a)=>git(cwd,'-c','core.hooksPath='+(process.platform==='win32'?'NUL':'/dev/null'),'-c','rerere.enabled=false','-c','commit.gpgSign=false',...a)
+ await safe(dir,'worktree','add','--detach',tmp,onto)
+ try{
+  for(const sha of order){
+   try{await safe(tmp,'-c','user.name=Aincrad','-c','user.email=preview@localhost','cherry-pick',sha)}
+   catch(err){throw Error('重放 '+sha.slice(0,8)+' 失败，未更新原分支：'+err.message)}
+  }
+  const next=await snapshot()
+  if(next.head!==head||next.onto!==onto)throw Error('分支已变化，请重新预览')
+  const tip=(await safe(tmp,'rev-parse','HEAD')).trim()
+  await safe(dir,'update-ref','refs/heads/'+name,tip,'0'.repeat(tip.length))
+  return name
+ }finally{await safe(dir,'worktree','remove','--force',tmp)}
+}
+module.exports.replay34=replay34
