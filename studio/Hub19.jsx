@@ -56,12 +56,13 @@ export function Hub19({s,names,confirmOp}){
  {mode==='store'&&<>
  <small>本地目录 · 安装后默认停用，更新或回退后重新授权</small>
  <Online34 {...{busy,send,confirmOp}}/>
+ <button disabled={busy} onClick={async()=>{for(const x of s.hub19.catalog35||[])await send({op:'compare38',name:x.name})}}>检查全部上游版本</button>
  {(s.hub19.catalog35||[]).filter(x=>(x.name+x.title+' Orca').toLowerCase().includes(market33.trim().toLowerCase())).map(({name,title,url,sha})=>{
  const prior=items.find(x=>x.name===name),same=prior?.source34?.sha===sha
  const foreign=prior&&!same&&!prior.source34?.url?.startsWith('https://raw.githubusercontent.com/stablyai/orca/')
  return <div className="catalog35" key={name}><span><b>{title}</b><small>Orca · 文本技能 · {sha.slice(0,8)}</small>
  <button disabled={busy} onClick={()=>send({op:'compare38',name})}>对比上游</button>
- {online38[name]&&<details><summary>内置 → 上游 {online38[name].sha.slice(0,10)}</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:240,overflow:'auto'}}>{online38[name].diff}</pre></details>}</span>
+ {online38[name]&&<details><summary>{online38[name].sha===sha?'与内置版一致':'上游有变化'} · {online38[name].sha.slice(0,10)}</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:240,overflow:'auto'}}>{online38[name].diff}</pre></details>}</span>
  <button disabled={busy||same||foreign} onClick={()=>confirmOp('从 stablyai/orca 下载 '+name+'？仅安装说明，不连接外部账户；安装后停用并清空授权。',()=>send({op:prior?'update32':'install',id:prior?.id,rev:prior?.rev,kind:'skill',remote34:{url,sha}}))}>{same?'已安装':foreign?'同名扩展':prior?'切换版本':'安装'}</button></div>
  })}
  <input type="search" placeholder="搜索工具与在线技能" aria-label="搜索市场" value={market33} onChange={x=>Market33(x.target.value)}/>

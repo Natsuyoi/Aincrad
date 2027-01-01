@@ -387,7 +387,7 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  <button disabled={checking24} data-cache24="" onClick={()=>inspect24('read')}>资源与清理 · {checking24?'检查中…':'刷新'}</button>
  {resources24&&<div className="cache24"><small>全局 · {resources24.jobs} 个任务<br/>可用内存 {(resources24.free/1024).toFixed(1)} GiB{resources24.diskMiB!=null&&<><br/>数据盘剩余 {(resources24.diskMiB/1024).toFixed(1)} GiB</>}</small>
  {resources24.resources37&&<small>待执行 {resources24.resources37.queue.ready||0} · 定时 {resources24.resources37.queue.pending||0} · 断点 {resources24.resources37.snapshots}<br/>插件启用 {resources24.resources37.enabled} · 订阅更新 {resources24.resources37.updates}</small>}
- <details><summary>历史副本 · {resources24.copies.length}</summary>
+ <details><summary>历史副本 · {resources24.copies.length} · 构建文件 {(resources24.copies.reduce((n,x)=>n+x.bytes,0)/1048576).toFixed(1)} MiB（未扣除共享占用）</summary>
  <small>仅统计编译产物，不自动删除使用中的版本、依赖或个人数据。</small>
  {resources24.copies.map(x=><div key={x.name}>{x.name} · {(x.bytes/1048576).toFixed(1)} MiB</div>)}</details>
  <button disabled={checking24||resources24.jobs>0} onClick={()=>inspect24('code38')}>清理脚本编译缓存</button>

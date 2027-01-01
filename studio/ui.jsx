@@ -153,8 +153,14 @@ function Agent12({s,project,jump,local}){
  {!!hours38&&<select aria-label="执行次数" value={count38} onChange={e=>C38(+e.target.value)}>{Array.from({length:9},(_,i)=><option key={i} value={i+2}>共 {i+2} 次</option>)}</select>}</>}
  <button type="button" onClick={()=>{Due37('');H38(0)}}>清除时间</button>
  <small>需运行工作台或后台托盘。成功后续排，跳过错过的周期。锁屏或休眠时等待，超过一小时失效。定时任务不带知识库或插件。</small></details>}
+ <details open><summary>自动化中心 · {s.service39?'后台服务在线':'随工作台运行'}</summary>
+ <details><summary>最近执行与取消记录</summary>
+ {(s.history39||[]).filter(t=>s.threads.some(h=>h.id===t.thread&&h.project===project)).map(t=><div className="row" key={t.id}>
+ <small className="grow clip" title={t.question}>{new Date(t.due).toLocaleString()} · {({failed:'失败',blocked:'停止',completed:'完成',ready:'排队',dispatched:'运行中'})[t.status]||t.status} · {t.question}</small>
+ <button type="button" onClick={()=>jump(t)}>详情</button>
+ <button type="button" disabled={busy||!!goal} onClick={()=>{G(t.question);Due37('');H38(0)}}>填入重跑</button></div>)}</details>
  {s.tasks.filter(t=>t.status==='pending'&&s.threads.some(h=>h.id===t.thread&&h.project===project)).map(t=><div className="row" key={t.id}><small className="grow clip">{+t.answer<0?'已暂停 · ':''}{new Date(Math.abs(+t.answer)).toLocaleString()} · {t.question}</small>
- <button data-pause38="" onClick={()=>call('pause38',{id:t.id,answer:t.answer,pause:+t.answer>0}).catch(e=>E(e.message))}>{+t.answer<0?'恢复':'暂停'}</button><button onClick={()=>call('stop',t.id)}>取消计划</button></div>)}
+ <button data-pause38="" onClick={()=>call('pause38',{id:t.id,answer:t.answer,pause:+t.answer>0}).catch(e=>E(e.message))}>{+t.answer<0?'恢复':'暂停'}</button><button onClick={()=>call('stop',t.id)}>取消计划</button></div>)}</details>
  <form className="row" onSubmit={start}><input data-goal12="" className="grow" value={goal} maxLength={6000} placeholder="描述开发需求，或输入「运行测试」「查看代码改动」…" onKeyDown={e=>{e.stopPropagation();if(e.nativeEvent.isComposing&&e.key==='Enter')e.preventDefault()}} onChange={e=>G(e.target.value)}/><button data-run12="" disabled={busy||!goal.trim()}>{({diff:'查看差异',test:'运行测试',install:'安装依赖'})[quick]||(due37?'预约执行':mode15==='review'?'开始审阅':'开始开发')}</button></form></>}
  <details className="policy14"><summary>工具与授权</summary><p>只读检查限文件清单、差异统计、空白及状态。安装、测试、运行生成代码另按开发授权执行。撤销后，下次启动任务时重新确认，不中止当前任务。</p><button data-revoke14="" onClick={async()=>{try{const n=await call('revoke14',{project});E(n?'已撤销本项目的会话授权':'没有可撤销的授权')}catch(e){E(e.message)}}}>撤销项目授权</button></details>
  {error&&<small role="alert">{error}</small>}
@@ -309,7 +315,7 @@ function Progress8({row,canEdit=false,draft}){
    if(draft36.changes.length>=16)return edgeNote25('最多 16 条修改')
    const rows=preview36.map(j=>j!==t?j:{...t,needs:remove?t.needs.filter(id=>id!==from):[...t.needs,from],manual25:remove?t.manual25.filter(id=>id!==from):[...(t.manual25||[]),from]})
    if(layers24(rows).unresolved.length)return edgeNote25('会形成循环，未修改')
-   Draft36({...draft36,rows,changes:[...draft36.changes,{from,to,remove}]})
+   Draft36({...draft36,undo:[...(draft36.undo||[]),draft36.rows],rows,changes:[...draft36.changes,{from,to,remove}]})
    edgeNote25('草稿 · '+from+' → '+to);return
   }
   try{
@@ -377,6 +383,8 @@ function Progress8({row,canEdit=false,draft}){
  <button type="button" disabled={saving36||!!draft36} onClick={()=>apply36({rev:revision36,lanes:lane36===2?1:2})} title="切换下一批并发数">{lane36===2?'双路并行':'串行执行'}</button>
  {!draft36?<button type="button" data-edit36="" onClick={()=>{Board30(false);Draft36({expected:revision25,rev:revision36,changes:[],rows:view});edgeNote25('预览模式 · 尚未改变执行顺序')}}>编辑连线</button>:<>
  <button type="button" disabled={saving36} onClick={()=>{Draft36(null);edgeNote25('已放弃草稿')}}>放弃</button>
+ <button type="button" data-undo39="" disabled={saving36||!!stale36||!draft36.undo?.length} onClick={()=>{Draft36({...draft36,rows:draft36.undo.at(-1),undo:draft36.undo.slice(0,-1),changes:draft36.changes.slice(0,-1)});edgeNote25('已撤销上一步')}}>撤销连线</button>
+ {draft36.changes.length>0&&<details><summary>变更预览 · {draft36.changes.length}</summary>{draft36.changes.map((x,i)=><div key={i}>{x.remove?'移除':'新增'} · {x.from} → {x.to}</div>)}</details>}
  <button type="button" disabled={saving36||!!stale36||!draft36.changes.length} onClick={()=>apply36({expected:draft36.expected,rev:draft36.rev,changes:draft36.changes})}>{stale36?'图已变化':'应用 '+draft36.changes.length+' 项'}</button></>}
  </div>}
  <button type="button" aria-pressed={board30} onClick={()=>Board30(!board30)}>{board30?'依赖图':'任务看板'}</button>

@@ -43,6 +43,7 @@ fs.mkdirSync(profile,{recursive:true});app.setPath('userData',profile)
 if(!app.requestSingleInstanceLock()){app.quit()}else{
 const team17=createRequire(__filename)('../team17.cjs')
 let hub,knowledge,roster,petBusy=false
+let service39=!test&&process.argv.includes('--worker38'),ready39=false,open39=false
 let win,db,models=[];exclusive=new PrioritySemaphore(1)
 const gates15=new Map(),running=new Map(),pool=new PrioritySemaphore(2),url='http://127.0.0.1:11434/api/'
 const all=(q,...a)=>db.prepare(q).all(...a),run=(q,...a)=>db.prepare(q).run(...a)
@@ -117,7 +118,7 @@ async function infer(member,model,request,history,signal,emit=()=>{},allowMemory
 }
 function state(){
  const counts=countTasksByStatus({db})
- return {office22:office.snapshot(),meter20:meter.snapshot(),hub19:hub.state(),people:roster.list(),reviews15:Object.fromEntries([...gates15].map(([id,g])=>[id,g.paused])),accepting:[...additions.keys()],recoverable:all('SELECT task FROM resume8').map(r=>r.task),cooling:all("SELECT model,until FROM cooldown"),health,partials,external:[...services.keys()],threads:all('SELECT * FROM threads'),projects:all('SELECT * FROM projects ORDER BY rowid'),models,counts,total:totalTaskCount(counts),tasks:all('SELECT * FROM tasks ORDER BY rowid'),notes:knowledge.notes(),disabled18:knowledge.disabled()}
+ return {service39,history39:all("SELECT s.due,t.id,t.thread,t.status,t.question FROM schedule39 s JOIN tasks t ON t.id=s.id WHERE t.status!='pending' ORDER BY s.due DESC LIMIT 100"),office22:office.snapshot(),meter20:meter.snapshot(),hub19:hub.state(),people:roster.list(),reviews15:Object.fromEntries([...gates15].map(([id,g])=>[id,g.paused])),accepting:[...additions.keys()],recoverable:all('SELECT task FROM resume8').map(r=>r.task),cooling:all("SELECT model,until FROM cooldown"),health,partials,external:[...services.keys()],threads:all('SELECT * FROM threads'),projects:all('SELECT * FROM projects ORDER BY rowid'),models,counts,total:totalTaskCount(counts),tasks:all('SELECT * FROM tasks ORDER BY rowid'),notes:knowledge.notes(),disabled18:knowledge.disabled()}
 }
 // Read priorities at grant time, not enqueue time (Orca PrioritySemaphore).
 const occupied25=new Map()
@@ -755,14 +756,15 @@ async function reveal24(compact){
   if(!!windows.get(w)?.compact!==compact)return reveal24(compact)
  }
  if(!test){if(w.isMinimized())w.restore();w.show()}
+ if(!compact)win=w
  if(!compact)w.webContents.send('pet24',{kind:'team'})
  return true
 }
 async function mount24(){
  if(!process.argv.includes('--worker38'))return
  tray24=new Tray(await app.getFileIcon(process.execPath))
- tray24.on('click',()=>{if(win&&!win.isDestroyed())win.show()})
- tray24.setContextMenu(Menu.buildFromTemplate([{label:'打开工作台',click:()=>win.show()},{label:'退出',click:()=>app.quit()}]))
+ tray24.on('click',()=>reveal24(false).catch(()=>console.warn('window unavailable')))
+ tray24.setContextMenu(Menu.buildFromTemplate([{label:'打开工作台',click:()=>reveal24(false).catch(()=>console.warn('window unavailable'))},{label:'退出',click:()=>app.quit()}]))
 }
 
 async function createStudio(compact=false){
@@ -805,7 +807,11 @@ async function createStudio(compact=false){
  ready=true
  return win
 }
-app.on('second-instance',(_,args)=>{if(args.includes('--worker38'))return;const w=windows.keys().next().value;if(w&&!test){w.restore();w.show();w.focus()}})
+app.on('second-instance',(_,args)=>{
+ if(test||args.includes('--worker38'))return
+ if(!ready39){open39=true;return}
+ reveal24(false).catch(()=>console.warn('工作台打开失败'))
+})
 app.whenReady().then(async()=>{
  db=new DatabaseSync(path.join(profile,'studio.sqlite'))
  db.exec('PRAGMA busy_timeout=8000');if(test)db.exec('PRAGMA journal_mode=WAL')
@@ -816,6 +822,11 @@ app.whenReady().then(async()=>{
  hub=createRequire(__filename)('../hub19.cjs').create({db,refresh,normalize:normalizeMcpToolsListMessage,valid:m=>Object.hasOwn(role,m)||roster.list().some(x=>x.id===m)})
  roster=team17.create({db,models:()=>models,refresh})
  db.exec('CREATE TABLE IF NOT EXISTS resume8(task TEXT PRIMARY KEY,body TEXT);CREATE TRIGGER IF NOT EXISTS delete8 AFTER DELETE ON tasks BEGIN DELETE FROM resume8 WHERE task=OLD.id; END')
+ db.exec(`CREATE TABLE IF NOT EXISTS schedule39(id TEXT PRIMARY KEY,due INTEGER);
+ CREATE TRIGGER IF NOT EXISTS scheduled39 AFTER INSERT ON tasks WHEN NEW.status='pending'
+ BEGIN INSERT OR REPLACE INTO schedule39 VALUES(NEW.id,CAST(NEW.answer AS INTEGER)); END;
+ CREATE TRIGGER IF NOT EXISTS forget39 AFTER DELETE ON tasks BEGIN DELETE FROM schedule39 WHERE id=OLD.id; END;
+ INSERT OR IGNORE INTO schedule39 SELECT id,abs(CAST(answer AS INTEGER)) FROM tasks WHERE status='pending';`)
  db.exec('CREATE TABLE IF NOT EXISTS benches(project TEXT PRIMARY KEY,work TEXT)')
  db.exec('CREATE TABLE IF NOT EXISTS cooldown(model TEXT PRIMARY KEY,until INTEGER)')
  meter=createRequire(__filename)('../route20.cjs').create({db,safeStorage,spent:spentLimitWindowsUntil,refresh,models:()=>models})
@@ -833,7 +844,7 @@ app.whenReady().then(async()=>{
   return handle(op,v,false,w)
  })
  const discovery=scan()
- win=await createStudio()
+ if(!service39)win=await createStudio()
  const power=createRequire(__filename)('electron').powerMonitor
  power.on('suspend',()=>{sleeping27=true})
  power.on('resume',()=>{sleeping27=false})
@@ -842,7 +853,7 @@ app.whenReady().then(async()=>{
  power.on('suspend',()=>{stopDialogue();localPet.stop()})
  power.on('lock-screen',()=>{stopDialogue();localPet.stop()})
  power.on('resume',()=>{notify24({kind:'wake'});scan().catch(()=>{})})
- if(!test&&!process.argv.includes('--worker38'))win.show()
+ if(!test&&!service39)win.show()
  if(test)console.log('startup',Math.round(process.uptime()*1000),'ms rss',process.memoryUsage().rss)
  await discovery
  if(!test||process.env.AINCRAD_SCHEDULE37==='1'){
@@ -855,13 +866,10 @@ app.whenReady().then(async()=>{
  }
  if(!test)try{
   await mount24()
-  if(process.argv.includes('--worker38')){
-   let quitting=false
-   app.once('before-quit',()=>{quitting=true})
-   win.on('close',event=>{if(!quitting){event.preventDefault();stopDialogue(win);win.hide()}})
-   tray24.setToolTip('Aincrad · 后台调度中 · 从托盘退出')
-  }
- }catch{console.warn("tray unavailable");win.show()}
+  if(service39)tray24.setToolTip('Aincrad · 后台服务运行中 · 从托盘退出')
+ }catch{console.warn('tray unavailable');if(service39){service39=false;win=await createStudio()}win.show()}
+ ready39=true
+ if(open39&&!test)await reveal24(false)
  for(const r of all("SELECT t.id FROM tasks t JOIN resume8 r ON r.task=t.id WHERE t.status IN ('blocked','failed')")){
  try{await handle('resume8',r.id,true)}catch{ /* keep blocked if project no longer matches */ }
  }
@@ -889,7 +897,7 @@ app.once('before-quit',()=>{tray24?.destroy();localPet.stop();remote23.stop()
   })
  }
  })
-app.on('window-all-closed',()=>app.quit())
+app.on('window-all-closed',()=>{if(!service39)app.quit();else win=undefined})
 let finishing=false,failedExit=false
 app.on('will-quit',e=>{
  if(test)console.log('PTY quit pending',closingTerminals.size)
