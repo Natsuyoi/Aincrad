@@ -85,6 +85,8 @@ function Editor({s,names,item,busy,send,confirmOp}){
  const update=patch=>set({...v,...patch})
  return <>
  <strong>{v.name} · r{v.release33||1}</strong>
+ {!!v.history36?.length&&<details><summary>版本记录 · {v.history36.length}</summary>
+ {v.history36.map(x=><div key={x.hash} className="catalog35"><span>r{x.release}<small>{x.hash.slice(0,12)}</small></span><button disabled={busy} onClick={()=>confirmOp('切换到 r'+x.release+'？扩展将停用，需重新授权。',()=>send({op:'rollback33',id:v.id,rev:v.rev,hash36:x.hash}))}>恢复此版</button></div>)}</details>}
  {v.rollback33&&<button disabled={busy} onClick={()=>confirmOp('回退上一版并清空当前授权？',()=>send({op:'rollback33',id:v.id,rev:v.rev}))}>回退上一版</button>}
  <details><summary>{v.kind==='skill'?'更新技能':'刷新工具清单'}{v.updated32?' · '+new Date(v.updated32).toLocaleDateString():''}</summary>
  {v.kind==='skill'&&<Online34 item={v} {...{busy,send,confirmOp}}/>}

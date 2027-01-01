@@ -640,3 +640,5 @@ button:focus-visible,.seam16:focus-visible{outline:2px solid var(--ink);outline-
 .paths35 path{opacity:.44}.paths35 .lit35{stroke:#8860ec;stroke-width:2;opacity:1}
 
 .catalog35{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.catalog35 span{display:grid;gap:4px}.catalog35 small{color:var(--quiet)}
+
+.tools36{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.tools36 button{font-size:12px;border:1px solid var(--line);border-radius:8px;padding:4px 8px}

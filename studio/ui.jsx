@@ -230,12 +230,14 @@ function Paths35({levels,nodes,selected}){
   if(!coords.has(src))return null
   const [a,b]=coords.get(src),start=a+128,mid=(start+x)/2
   const active=selected?.id===id||selected?.id===src
-  return <path key={src+':'+id} className={active?'lit35':''} d={'M'+start+' '+(b+18)+' C'+mid+' '+(b+18)+' '+mid+' '+(y+18)+' '+(x-3)+' '+(y+18)+' m-5 -4 l5 4 -5 4'}/>
+  const route=x-a>164?' H'+(start+9)+' V25 H'+(x-17)+' V'+(y+18)+' H'+(x-3):' C'+mid+' '+(b+18)+' '+mid+' '+(y+18)+' '+(x-3)+' '+(y+18)
+  return <path key={src+':'+id} className={active?'lit35':''} d={'M'+start+' '+(b+18)+route+' m-5 -4 l5 4 -5 4'}/>
  }))}
  </svg>
 }
 function Progress8({row,canEdit=false,draft}){
  const drag25=useRef(null)
+ const [draft36,Draft36]=useState(null),[saving36,Saving36]=useState(false)
  const [edgeMsg25,edgeNote25]=useState('')
  const [board30,Board30]=useState(false)
  const [bucket29,Bucket29]=useState(null)
@@ -265,11 +267,31 @@ function Progress8({row,canEdit=false,draft}){
  try{jobs=plan.task==='任务图'?JSON.parse(plan.text):JSON.parse(plan.text.replace(/^`{3}(json)?|`{3}$/g,'').trim()).jobs}catch{return null}
  if(!Array.isArray(jobs)||!jobs.every(j=>typeof j?.id==='string'&&typeof j.file==='string'&&Array.isArray(j.needs)&&j.needs.every(d=>typeof d==='string')))return null
  const view=jobView22(jobs,events,active(row)),count=view.filter(j=>j.state==='已保存').length
+ const revision36=view[0]?.revision36||0
+ const lane36=view[0]?.lane36||2
+ const stale36=draft36&&(draft36.expected!==JSON.stringify(view.map(t=>[t.id,t.needs]))||revision36!==draft36.rev)
+ const preview36=draft36&&!stale36?draft36.rows:view
+ async function apply36(anchor){
+  if(saving36)return
+  Saving36(true)
+  try{await call('append10',{id:row.id,mode:'workflow36',text:'工作流',anchor});Draft36(null);edgeNote25('已保存 · 下批生效')}
+  catch(e){edgeNote25(e.message)}finally{Saving36(false)}
+ }
  const downstream=links23(view)
- const {levels,unresolved}=layers24(view)
+ const {levels,unresolved}=layers24(preview36)
  const revision25=JSON.stringify(view.map(t=>[t.id,t.needs]))
  async function edit25(from,to,remove=false,expected=revision25){
-  if(!canEdit||from===to)return
+  if(!canEdit||from===to||saving36)return
+  if(draft36){
+   if(stale36||expected!==revision25)return edgeNote25('图已变化，请放弃草稿后重试')
+   const t=preview36.find(j=>j.id===to)
+   if(!t||!view.some(j=>j.id===from)||(!remove&&t.needs.includes(from))||(remove&&!t.manual25?.includes(from)))return edgeNote25('重复或不可撤销的连线')
+   if(draft36.changes.length>=16)return edgeNote25('最多 16 条修改')
+   const rows=preview36.map(j=>j!==t?j:{...t,needs:remove?t.needs.filter(id=>id!==from):[...t.needs,from],manual25:remove?t.manual25.filter(id=>id!==from):[...(t.manual25||[]),from]})
+   if(layers24(rows).unresolved.length)return edgeNote25('会形成循环，未修改')
+   Draft36({...draft36,rows,changes:[...draft36.changes,{from,to,remove}]})
+   edgeNote25('草稿 · '+from+' → '+to);return
+  }
   try{
    await call('append10',{id:row.id,mode:'edge25',anchor:{from,to,remove,expected}})
    edgeNote25((remove?'已撤销 ':'已连接 ')+from+' → '+to)
@@ -331,6 +353,12 @@ function Progress8({row,canEdit=false,draft}){
  }
  return <details className="progress8" open={active(row)}><summary>开发进度 · {active(row)?view.filter(j=>j.state==='开发中').length+' 路开发 · ':''}{count}/{view.length} 个子任务已保存{events.some(e=>e.task==='断点恢复')?' · 已续跑':''}{phase31&&' · '+phase31}</summary>
  <nav className="map22"  aria-label="子任务状态">
+ {canEdit&&<div className="tools36">
+ <button type="button" disabled={saving36||!!draft36} onClick={()=>apply36({rev:revision36,lanes:lane36===2?1:2})} title="切换下一批并发数">{lane36===2?'双路并行':'串行执行'}</button>
+ {!draft36?<button type="button" data-edit36="" onClick={()=>{Board30(false);Draft36({expected:revision25,rev:revision36,changes:[],rows:view});edgeNote25('预览模式 · 尚未改变执行顺序')}}>编辑连线</button>:<>
+ <button type="button" disabled={saving36} onClick={()=>{Draft36(null);edgeNote25('已放弃草稿')}}>放弃</button>
+ <button type="button" disabled={saving36||!!stale36||!draft36.changes.length} onClick={()=>apply36({expected:draft36.expected,rev:draft36.rev,changes:draft36.changes})}>{stale36?'图已变化':'应用 '+draft36.changes.length+' 项'}</button></>}
+ </div>}
  <button type="button" aria-pressed={board30} onClick={()=>Board30(!board30)}>{board30?'依赖图':'任务看板'}</button>
   {view.some(t=>t.blocked.length>0)&&<button type="button" onClick={()=>{
  const waiting=view.filter(t=>t.blocked.length)
@@ -353,7 +381,7 @@ function Progress8({row,canEdit=false,draft}){
  }} aria-pressed={selected?.id===j.id} title={j.file} onClick={()=>{Bucket29(null);filter22(false);scopeTo24(selected?.id===j.id?null:{row:row.id,id:j.id})}}>
  <b>{j.id}</b><span>{j.file.split('/').pop()}</span>
  <small>{j.stopping33?'等待旧调用结束 · ':j.hold32?'已暂停 · ':j.priority32===1?'优先 · ':j.priority32===-1?'稍后 · ':''}{j.owner||j.members32?.[j.model===1?1:0]||'未派发'}{j.blocked.length?' · 等待 '+j.blocked.join('、'):''}</small>
- </button>)}</section>)}</div>:<div className="flow24 map35"><Paths35 {...{levels,nodes,selected}}/>{[...levels,...(unresolved.length?[unresolved]:[])].map((ids,i)=><div key={i} className="level24">
+ </button>)}</section>)}</div>:<div className="flow24 map35"><Paths35 levels={levels} nodes={new Map(preview36.map(t=>[t.id,t]))} selected={selected}/>{[...levels,...(unresolved.length?[unresolved]:[])].map((ids,i)=><div key={i} className="level24">
  <small>{ids===unresolved?'依赖异常':i?'→ 第 '+(i+1)+' 批':'起点'}</small>
  {ids.map(id=>{const j=nodes.get(id);return <button style={lane29&&lane29[0]!==j.state?{opacity:.55}:undefined} key={id} type="button" data-state22={j.state}
  {...drag31(id)} aria-pressed={selected?.id===id} title={j.file+' · '+j.state+' · 前置：'+(j.needs.join('、')||'无')} onClick={()=>{Bucket29(null);filter22(false);scopeTo24(selected?.id===id?null:{row:row.id,id})}}>{j.id} · {j.state}</button>})}</div>)}</div>}
@@ -363,12 +391,12 @@ function Progress8({row,canEdit=false,draft}){
   {selected?.stopping33&&<small role="status">正在中断，旧回复不会写入</small>}{selected?.lease33&&<><button data-cut33="" onClick={()=>handoff33(selected,-1)}>中断并暂停</button><small>选择成员会中断本次生成，下一批重新执行</small></>}
  {!selected?.lease33&&available32(selected)&&<button data-hold32="" onClick={()=>adjust32(selected.id,'hold',!selected.hold32,selected.rev32||0)}>{selected.hold32?'恢复派发':'暂停派发'}</button>}
  </div>}
- {!board30&&selected&&<small className="edge25">前置 {selected.needs.join('、')||'无'}　→　{selected.id}　→　后续 {view.filter(t=>t.needs.includes(selected.id)).map(t=>t.id).join('、')||'无'}</small>}
+ {!board30&&selected&&<small className="edge25">前置 {preview36.find(t=>t.id===selected.id).needs.join('、')||'无'}　→　{selected.id}　→　后续 {preview36.filter(t=>t.needs.includes(selected.id)).map(t=>t.id).join('、')||'无'}</small>}
  {canEdit&&<small className="edge25">{board30?'拖动卡片到后续任务以添加依赖，点击查看关联':'拖动前置任务到未派发任务，或选中后指定后续任务'}</small>}
  {canEdit&&selected&&<select aria-label="添加后续任务" value="" onChange={ev=>edit25(selected.id,ev.target.value)}>
  <option value="" disabled>添加后续任务…</option>
  {view.filter(t=>t.id!==selected.id&&!upstream.has(t.id)&&!t.needs.includes(selected.id)&&!['开发中','已保存'].includes(t.state)).map(t=><option key={t.id} value={t.id}>{t.id}</option>)}</select>}
- {canEdit&&view.flatMap(t=>(t.manual25||[]).map(src=><button key={src+':'+t.id} type="button" onClick={()=>edit25(src,t.id,true)}>撤销 {src} → {t.id}</button>))}
+ {canEdit&&preview36.flatMap(t=>(t.manual25||[]).map(src=><button key={src+':'+t.id} type="button" onClick={()=>edit25(src,t.id,true)}>撤销 {src} → {t.id}</button>))}
  {edgeMsg25&&<small role="status">{edgeMsg25}</small>}
  {selected?.handoff33>0&&<small>中断 {selected.handoff33} 次 · {selected.state==='已保存'?'已由 '+selected.owner+' 保存':selected.state}</small>}
  {selected&&selected.blocked.map(id=>nodes.has(id)?<button key={'block:'+id} type="button" onClick={()=>reveal22(id)}>定位阻塞项 · {id}</button>:<small key={'missing:'+id}>缺少依赖 · {id}</small>)}

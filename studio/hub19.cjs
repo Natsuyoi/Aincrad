@@ -82,11 +82,22 @@ const catalog35=[
   "sha": "237d240fc132391f2e90f3df1bdfcbc27e35ec5b9fe43646e950c2deb6cb1b22"
  }
 ]
+function version36(item){
+ const {versions36,previous33,rev,enabled,members,project,limit,...body}=item
+ const content=JSON.parse(JSON.stringify(body))
+ return {hash:digest(content),content}
+}
+function history36(item){
+ return item.versions36|| (item.previous33?[version36(item.previous33)]:[])
+}
+function remember36(item){
+ return [version36(item),...history36(item)].slice(0,4)
+}
 function create({db,refresh,normalize,valid}){
  db.exec('CREATE TABLE IF NOT EXISTS hub19(id TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS audit19(id TEXT PRIMARY KEY,at INTEGER,member TEXT,task TEXT,plugin TEXT,status TEXT)')
  const list=()=>db.prepare('SELECT body FROM hub19 ORDER BY rowid').all().map(r=>JSON.parse(r.body))
  const queue=new Map()
- const state=()=>({catalog35,items:list().map(({body,previous33,...x})=>({...x,rollback33:!!previous33})),pending:[...queue.values()].map(x=>x.request),audit:db.prepare('SELECT * FROM audit19 ORDER BY rowid DESC LIMIT 15').all()})
+ const state=()=>({catalog35,items:list().map(({body,previous33,versions36,...x})=>({...x,rollback33:!!previous33,history36:history36({previous33,versions36}).map(({hash,content})=>({hash,release:content.release33||1}))})),pending:[...queue.values()].map(x=>x.request),audit:db.prepare('SELECT * FROM audit19 ORDER BY rowid DESC LIMIT 15').all()})
  const get=id=>list().find(x=>x.id===id)
  function record33(x,action){
   db.prepare('INSERT INTO audit19 VALUES(?,?,?,?,?,?)').run(randomUUID(),Date.now(),'admin','policy',x.name,action+' · r'+(x.release33||1)+' · '+(x.enabled?'启用':'停用')+' · '+(x.project?'限定项目':'未限定项目')+' · '+(x.members.join('、')||'无授权成员'))
@@ -135,9 +146,13 @@ function create({db,refresh,normalize,valid}){
   const item=get(v.id)
   if(!item||item.rev!==v.rev)throw Error('扩展已变化，请刷新')
   if(v.op==='rollback33'){
-   if(!item.previous33)throw Error('无可回退版本')
-   const before=item.previous33
-   write({...before,id:item.id,enabled:false,members:[],project:'',updated32:Date.now()},'回退并撤权')
+   const versions=history36(item)
+   const target=v.hash36?versions.find(x=>x.hash===v.hash36):versions[0]
+   if(!target||(!v.hash36&&!item.previous33))throw Error('无可回退版本')
+   const before=target.content
+   if(digest(before)!==target.hash||before.id!==item.id||before.kind!==item.kind||before.name!==item.name)throw Error('版本校验失败')
+   const versions36=remember36(item).filter(x=>x.hash!==target.hash)
+   write({...before,id:item.id,versions36,serial36:Math.max(item.serial36||0,item.release33||1),limit:item.limit,enabled:false,members:[],project:'',updated32:Date.now()},'回退并撤权')
    return item.id
   }
   if(v.op==='update32'){
@@ -157,8 +172,8 @@ function create({db,refresh,normalize,valid}){
     next={...item,tools}
    }
    if(get(item.id)?.rev!==item.rev)throw Error('扩展已变化，请刷新')
-   const {previous33,...snapshot}=item
-   write({...next,previous33:{...snapshot,enabled:false,members:[],project:''},release33:(item.release33||1)+1,id:item.id,kind:item.kind,enabled:false,members:[],project:'',updated32:Date.now()},'更新并撤权')
+   const {previous33,versions36,...snapshot}=item
+   write({...next,versions36:remember36(item),previous33:{...snapshot,enabled:false,members:[],project:''},release33:Math.max(item.serial36||0,item.release33||1)+1,id:item.id,kind:item.kind,enabled:false,members:[],project:'',updated32:Date.now()},'更新并撤权')
    return item.id
   }
   if(v.op==='remove'){

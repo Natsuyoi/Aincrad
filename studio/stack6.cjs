@@ -9,7 +9,7 @@ function cacheEnv27(){
  return {...env,npm_config_cache:p.join(root,'npm'),PIP_CACHE_DIR:p.join(root,'pip')}
 }
 async function command(cwd,cmd,args,signal,timeout=90000){
- const install=args[0]==='-m'&&args[1]==='pip'&&args[2]==='install'||cmd==='npm'&&args[0]==='ci'||cmd==='cmd.exe'&&args[3]?.startsWith('npm.cmd ci ')
+ const install=args[0]==='-m'&&args[1]==='pip'&&['install','download'].includes(args[2])||cmd==='npm'&&args[0]==='ci'||cmd==='cmd.exe'&&args[3]?.startsWith('npm.cmd ci ')
  const childEnv=install?cacheEnv27():env
  signal?.throwIfAborted()
  try{const r=await exec(cmd,args,{cwd,signal,env:childEnv,timeout,windowsHide:true,maxBuffer:2000000});return {code:0,...r}}
@@ -101,7 +101,22 @@ async function install25(dir,sig,log){
  async function doRun(label,job){const r=await job;log(label,r);if(r.code)throw Error(label+' 失败：'+r.stderr.slice(-320))}
  if(fs.existsSync(p.join(back,'requirements.txt'))){
  if(!fs.existsSync(py))await doRun('venv',command(back,'python',['-m','venv',p.dirname(p.dirname(py))],sig))
- await doRun('pip install',command(back,py,['-m','pip','install','--no-compile','--disable-pip-version-check','--only-binary=:all:','-r','requirements.txt'],sig,240000))
+ const req=fs.readFileSync(p.join(back,'requirements.txt'),'utf8')
+ const lines=req.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith('#'))
+ const locked=lines.length>0&&lines.every(x=>/^[\w.-]+==[\w.]+(?: +--hash=sha256:[a-f0-9]{64})+$/.test(x))
+ const flags=['--disable-pip-version-check','--only-binary=:all:','-r','requirements.txt']
+ if(locked){
+  const cache=p.join(cacheEnv27().PIP_CACHE_DIR,'wheels36')
+  fs.mkdirSync(cache,{recursive:true})
+  const local=()=>command(back,py,['-m','pip','install','--no-compile','--require-hashes','--no-index','--find-links',cache,...flags],sig,240000)
+  const result=await local()
+  if(!result.code)log('pip · 共享缓存命中',result)
+  else{
+   if(!/No matching distribution|Could not find a version/i.test(result.stderr))throw Error('离线依赖校验失败：'+result.stderr.slice(-300))
+   await doRun('pip · 补齐锁定包',command(back,py,['-m','pip','download','--require-hashes','--dest',cache,...flags],sig,240000))
+   await doRun('pip install',local())
+  }
+ }else await doRun('pip install',command(back,py,['-m','pip','install','--no-compile',...flags],sig,240000))
  }
  if(fs.existsSync(p.join(front,'package.json'))){
  if(!fs.existsSync(p.join(front,'package-lock.json')))throw Error('缺少 package-lock.json')

@@ -70,6 +70,17 @@ function edge25(jobs,done,locked,edit){
  validate(jobs.map(j=>j===target?next:j),new Set(jobs.map(j=>j.file)))
  return next
 }
+function batch36(jobs,done,locked,a){
+ if(!Array.isArray(a?.changes)||!a.changes.length||a.changes.length>16)throw Error('一次提交 1–16 条连线')
+ const key=rows=>JSON.stringify(rows.map(t=>[t.id,t.needs]))
+ if(a.expected!==key(jobs))throw Error('图已变化，请重新预览')
+ const rows=jobs.slice()
+ for(const c of a.changes){
+  const next=edge25(rows,done,locked,{...c,expected:key(rows)})
+  rows[rows.findIndex(t=>t.id===next.id)]=next
+ }
+ return rows
+}
 async function merge(dir,base,ours,theirs){
  if(ours===base||ours===theirs)return theirs
  if(theirs===base)return ours
@@ -128,7 +139,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
   const siblings=jobs.filter(t=>t.file===file)
   if(siblings.length>1)note('冲突预测',file+' · 同文件写入 '+siblings.map(x=>x.id).join(' / ')+'，按依赖串行')
  }
- const publish=()=>note('任务图',JSON.stringify(jobs.map(t=>({...t,lease33:live33.get(t.id)?.pending?undefined:live33.get(t.id)?.token,stopping33:!!live33.get(t.id)?.pending,members32:models.slice(0,2)}))))
+ const publish=()=>note('任务图',JSON.stringify(jobs.map(t=>({...t,lane36:cp.lane36||2,revision36:cp.revision36||0,lease33:live33.get(t.id)?.pending?undefined:live33.get(t.id)?.token,stopping33:!!live33.get(t.id)?.pending,members32:models.slice(0,2)}))))
  publish()
  const format='仅输出 JSON {"edits":[{"old":"当前文件中唯一、精确的片段","new":"替换内容"}]}。不使用代码围栏。所有 edits 对照同一份原始文件，不重叠；遇到重复可附加 line（从 1 开始，old 必须从行首精确匹配）。不写省略号。'
  const pool=async(items,fn)=>{
@@ -176,7 +187,14 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  const install=async()=>{if(!cp.installed){await fixture.prepare(dir,log,signal);cp.installed=true;checkpoint()}}
  const work=async()=>{
  cp.pending??=[];cp.applied??=[]
- let paused=false
+ let paused=cp.paused36===true
+ if(paused)note('暂停已安排','恢复断点 · 等待用户继续')
+ const schedule36=values=>{
+  const old={paused36:cp.paused36,lane36:cp.lane36,revision36:cp.revision36}
+  Object.assign(cp,values,{revision36:(cp.revision36||0)+1})
+  try{checkpoint()}catch(err){Object.assign(cp,old);throw err}
+  publish()
+ }
  const locked25=new Set()
  const handle32=(text,mode,anchor)=>{
  signal.throwIfAborted()
@@ -201,6 +219,20 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
   try{checkpoint()}catch(err){jobs[index]=old;throw err}
   publish();note('调度调整',next.id+' · '+anchor.field+' → '+anchor.value);return true
  }
+ if(mode==='workflow36'){
+  if(anchor?.rev!==(cp.revision36||0))throw Error('调度已变化，请刷新')
+  if(anchor.changes){
+   const rows=batch36(jobs,cp.done,locked25,anchor),old=jobs.slice()
+   jobs.splice(0,jobs.length,...rows)
+   try{schedule36({})}catch(err){jobs.splice(0,jobs.length,...old);throw err}
+   note('工作流提交',anchor.changes.length+' 条连线已生效')
+  }else{
+   if(![1,2].includes(anchor.lanes))throw Error('无效的并发数')
+   schedule36({lane36:anchor.lanes})
+   note('批次调度','下批起最多 '+anchor.lanes+' 路')
+  }
+  return true
+ }
  if(mode==='edge25'){
   const next=edge25(jobs,cp.done,locked25,anchor)
   const index=jobs.findIndex(t=>t.id===next.id),old=jobs[index]
@@ -217,7 +249,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  cp.lines14.push({filePath:job.file,job:job.id,lineNumber:anchor.lineNumber,excerpt:anchor.excerpt,text})
  checkpoint();note('行评已接收',job.file+':'+anchor.lineNumber);return true
  }
- if(mode==='pause'||mode==='continue'){paused=mode==='pause';note(paused?'暂停已安排':'继续执行','当前批次安全点生效');return true}
+ if(mode==='pause'||mode==='continue'){schedule36({paused36:mode==='pause'});paused=mode==='pause';note(paused?'暂停已安排':'继续执行','当前批次安全点生效');return true}
  if(mode==='undo'||mode==='replace'){
  if(!cp.pending.length)throw Error('已进入规划，不能再修改')
  if(mode==='undo')cp.pending.pop();else cp.pending[cp.pending.length-1]=text
@@ -276,7 +308,7 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  if(wave.length<ready.length)checkpoint()
  if(!wave.length)throw Error('没有就绪任务')
  order27(wave,jobs,cp.done)
- wave.splice(2)
+ wave.splice(cp.lane36===1?1:2)
  const picks34=balance34(wave,models,cool34)
  if(wave.length>1)note('派发顺序',wave.map(t=>t.id).join(' → ')+' · 优先级 → 依赖链 → 解锁数')
  for(const t of wave)locked25.add(t.id)
@@ -321,8 +353,9 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  await git(worker,'add','--',t.file)
  await git(worker,'-c','user.name=Aincrad','-c','user.email=preview@localhost','commit','-qm',t.id)
  const sha=(await git(worker,'rev-parse','HEAD')).trim()
+ signal.throwIfAborted()
  cp.done[t.id]={before:input,sha,hash:digest(await git(mirror,'show',sha+':'+t.file)),diff,model:out.model,worker:path.basename(worker)}
- note('分支版本 '+t.id,sha);checkpoint();if(t.handoff33)note('接管已保存 '+t.id,out.model+' · '+sha.slice(0,10));note('已保存 '+t.id,path.basename(worker)+' · '+sha.slice(0,9)+' · '+t.file)
+ note('分支版本 '+t.id,sha);checkpoint();note('进度断点',Object.keys(cp.done).length+'/'+jobs.length+' · '+t.id);if(t.handoff33)note('接管已保存 '+t.id,out.model+' · '+sha.slice(0,10));note('已保存 '+t.id,path.basename(worker)+' · '+sha.slice(0,9)+' · '+t.file)
  })
  }
  }
@@ -464,4 +497,4 @@ async function execute({id,dir,ctx,ask,models,fixture,note,log,signal,cp,save,ma
  note('修复记录','第 '+cp.round+' 次 · '+fixes.map(x=>x.k+' → '+x.model).join(' / '))
  }
 }
-module.exports={failure35,balance34,forecast34,dispatch32,repair31,validate,merge,execute,edge25,order27}
+module.exports={batch36,failure35,balance34,forecast34,dispatch32,repair31,validate,merge,execute,edge25,order27}
