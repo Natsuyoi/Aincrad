@@ -135,12 +135,22 @@ async function reserve25(key,rank,signal){
   release()
  }
 }
+// Only successful scheduled runs can renew. Missed slots are never replayed.
+function renew38(j,ctx,now){
+ if(!ctx||![1,24,168].includes(ctx.hours38)||!Number.isSafeInteger(ctx.due37)||!Number.isInteger(ctx.left38)||ctx.left38<1||ctx.left38>9)return
+ const step=ctx.hours38*3600000
+ const due37=ctx.due37+Math.max(1,Math.floor((now-ctx.due37)/step)+1)*step
+ const id=uuid()
+ run("INSERT INTO tasks SELECT ?,thread,title,member,question,model,other,team,'pending',?,'[]' FROM tasks WHERE id=? AND status='completed'",id,String(due37),j.id)
+ run('INSERT INTO resume8 VALUES(?,?)',id,JSON.stringify({ctx:{...ctx,due37,left38:ctx.left38-1}}))
+}
 async function next(thread){
  const scope25=all('SELECT project FROM threads WHERE id=?',thread)[0]?.project||thread
  if(running.has(thread))return
  const j=all("SELECT * FROM tasks WHERE thread=? AND status='ready' ORDER BY rowid LIMIT 1",thread)[0]
  if(!j)return
  const ctrl=new AbortController(),sig=ctrl.signal;running.set(thread,ctrl)
+ const repeat38=inputs.get(j.id)?.left38?structuredClone(inputs.get(j.id)):null
  const trace=JSON.parse(j.trace||'[]')
  const prior=trace.length
  let sequence=trace.reduce((n,t)=>Math.max(n,t.history21?.at(-1)?.seq||0),0)
@@ -274,8 +284,13 @@ async function next(thread){
   try{knowledge.capture(j.member,j.question)}catch{trace.push({task:'自动记忆',status:'失败',id:j.member});update()}
  }
  update()
+ db.exec("BEGIN IMMEDIATE")
+ try{
  run("UPDATE tasks SET answer=?,status='completed' WHERE id=?",answer,j.id)
+ renew38(j,repeat38,Date.now())
  run('DELETE FROM resume8 WHERE task=?',j.id)
+ db.exec('COMMIT')
+ }catch(err){db.exec('ROLLBACK');throw err}
  }catch(e){update();run('UPDATE tasks SET answer=?,status=? WHERE id=?',sig.aborted?'已停止':e.message,sig.aborted?'blocked':'failed',j.id)}
  finally{
  const settled=all('select status from tasks where id=?',j.id)[0]?.status
@@ -283,6 +298,32 @@ async function next(thread){
  gates15.delete(j.id);additions.delete(j.id);inputs.delete(j.id);pendingImages.delete(j.id);delete partials[j.id];running.delete(thread);refresh();setImmediate(()=>next(thread))}
 }
 let locked27=false,sleeping27=false
+}
+// Read-only scheduler process. Only the owner can claim and execute authorized work.
+function scheduler38(){
+ const code="\nconst db=new(require('node:sqlite').DatabaseSync)(process.argv[1],{readOnly:true})\nprocess.once('disconnect',()=>{db.close();process.exit(0)})\nconst due=db.prepare(\"SELECT 1 FROM tasks WHERE status='pending' AND answer GLOB '[0-9]*' AND CAST(answer AS INTEGER)<=? LIMIT 1\")\nfunction scan(){try{if(process.connected)process.send(!!due.get(Date.now()))}catch{process.exit(2)}}\nsetInterval(scan,Number(process.argv[2]));scan()\n"
+ const launch=()=>{
+  if(closed37)return
+  const child=createRequire(__filename)('node:child_process').spawn(process.execPath,['-e',code,path.join(profile,'studio.sqlite'),test?'400':'10000'],{
+   windowsHide:true,stdio:['ignore','ignore','ignore','ipc'],env:{SystemRoot:process.env.SystemRoot,ELECTRON_RUN_AS_NODE:'1'}
+  })
+  let heartbeat=Date.now()
+  child.on('message',due=>{
+   if(closed37||child!==worker)return
+   heartbeat=Date.now()
+   if(test&&!announced){console.log('Scheduler PID',child.pid);announced=true}
+   if(due===true)poll()
+  })
+  worker=child
+  child.once('error',()=>console.warn('调度进程启动失败'))
+  child.once('close',()=>{if(!closed37&&worker===child){worker=null;retry=setTimeout(launch,5000)}})
+  watch=()=>{if(Date.now()-heartbeat>35000){poll();if(child.exitCode===null&&!child.killed)child.kill()}}
+ }
+ let worker,retry,watch,announced=false
+ const poll=()=>tick37().catch(()=>console.warn('计划检查失败'))
+ launch()
+ const timer=setInterval(()=>watch(),15000)
+ app.once('before-quit',()=>{closed37=true;clearInterval(timer);clearTimeout(retry);if(worker?.connected)worker.disconnect()})
 let ticking37=false,closed37=false
 async function tick37(){
  if(ticking37||closed37||sleeping27||locked27)return
@@ -290,7 +331,7 @@ async function tick37(){
  try{
   const job=all("SELECT t.*,r.body,p.folder,h.archived FROM tasks t JOIN resume8 r ON r.task=t.id LEFT JOIN threads h ON h.id=t.thread LEFT JOIN projects p ON p.id=h.project WHERE t.status='pending' AND t.answer GLOB '[0-9]*' AND CAST(t.answer AS INTEGER)<=? ORDER BY CAST(t.answer AS INTEGER),t.rowid LIMIT 1",Date.now())[0]
   if(!job||running.has(job.thread)||running.size>=2)return
-  const stop=why=>{run("UPDATE tasks SET status='blocked',answer=? WHERE id=? AND status='pending'",why,job.id);refresh()}
+  const stop=why=>{run("UPDATE tasks SET status='blocked',answer=? WHERE id=? AND status='pending' AND answer=?",why,job.id,job.answer);refresh()}
   const {ctx}=JSON.parse(job.body)
   if(!ctx.auto||ctx.due37!==Number(job.answer)||job.archived||job.folder!==ctx.folder||Date.now()-ctx.due37>3600000)return stop('计划已过期或项目变化，请重新确认')
   if(![job.model,...JSON.parse(job.other)].every(m=>models.includes(m)))return stop('计划模型不可用，请重新确认')
@@ -304,13 +345,20 @@ async function tick37(){
 }
 async function handle(op,v,internal=false,owner=win){
  const win=owner
+ if(op==='pause38'){
+  if(typeof v?.pause!=='boolean'||typeof v.answer!=='string'||!/^[-]?\d{10,16}$/.test(v.answer)||v.pause!==(Number(v.answer)>0))throw Error('计划状态无效')
+  const when=Math.abs(Number(v.answer))
+  if(!v.pause&&when<=Date.now())throw Error('原定时间已过，请取消后重新授权')
+  if(!run("UPDATE tasks SET answer=? WHERE id=? AND status='pending' AND answer=?",String(-Number(v.answer)),v.id,v.answer).changes)throw Error('计划已变化')
+  refresh();return true
+ }
  if(op==='cache24'){
   if(!windows.has(owner)||windows.get(owner).compact||(!test&&!owner.isFocused()))throw Error('请在工作台操作')
   const session=owner.webContents.session
-  if(v==='clear'){
+  if(v==='code38'||v==='clear'){
    if(test||running.size)throw Error('请等任务结束后再清理')
-   const answer=await require('electron').dialog.showMessageBox(owner,{type:'question',buttons:['取消','清除缓存'],defaultId:0,cancelId:0,message:'清除所有工作台窗口的 HTTP 缓存？',detail:'不会清除账号、聊天、记忆、项目文件或浏览器登录信息。'})
-   if(answer.response===1&&!owner.isDestroyed()&&!running.size)await session.clearCache()
+   const answer=await require('electron').dialog.showMessageBox(owner,{type:'question',buttons:['取消','清除缓存'],defaultId:0,cancelId:0,message:v==='code38'?'清除脚本编译缓存？下次启动需重新编译。':'清除所有工作台窗口的 HTTP 缓存？',detail:'不会清除账号、聊天、记忆、项目文件或浏览器登录信息。'})
+   if(answer.response===1&&!owner.isDestroyed()&&!running.size)await (v==='code38'?session.clearCodeCaches({}):session.clearCache())
   }
   const disk=await fs.promises.statfs(profile).catch(()=>null)
   const queues37=all("SELECT status,count(*) AS n FROM tasks WHERE status IN ('pending','ready','dispatched') GROUP BY status")
@@ -638,7 +686,10 @@ async function handle(op,v,internal=false,owner=win){
  const snap=full?null:dev.snapshot(p.folder)
  if(autonomous){full.decision20=decision20;full.tools19=v.tools19===true;full.refs18=refs18;full.crew17=selection;full.tools14=v.tools14===true;full.resume14=v.resume14===true}
  if(due37){
-  if(!test&&(await dialog.showMessageBox(owner,{buttons:['取消','授权一次定时执行'],defaultId:0,cancelId:0,message:'允许工作台在后台执行本次任务？',detail:new Date(due37).toLocaleString()+' · '+p.folder+' · '+full.commit.slice(0,10)+'\n'+v.question+'\n'+[v.model,...JSON.parse(other)].join(' / ')+'。重启后仍有效，超时一小时失效。'})).response!==1)throw Error('未授权定时执行')
+  const hours=v.hours38??0,count=v.count38??1
+  if(![0,1,24,168].includes(hours)||!Number.isInteger(count)||count<1||count>10||(!hours&&count!==1))throw Error('无效周期')
+  if(hours){full.hours38=hours;full.left38=count-1}
+  if(!test&&(await dialog.showMessageBox(owner,{buttons:['取消',hours?'每 '+hours+' 小时 · 授权共 '+count+' 次':'授权一次定时执行'],defaultId:0,cancelId:0,message:'允许工作台在后台执行本次任务？',detail:new Date(due37).toLocaleString()+' · '+p.folder+' · '+full.commit.slice(0,10)+'\n'+v.question+'\n'+[v.model,...JSON.parse(other)].join(' / ')+'。重启后仍有效，超时一小时失效。'})).response!==1)throw Error('未授权定时执行')
   full.due37=due37
  }
  const grant=autonomous&&!selection.length?JSON.stringify([p.id,p.folder,full.commit,v.model,other,full.tools14,full.resume14]):null
@@ -707,7 +758,12 @@ async function reveal24(compact){
  if(!compact)w.webContents.send('pet24',{kind:'team'})
  return true
 }
-function mount24(){}
+async function mount24(){
+ if(!process.argv.includes('--worker38'))return
+ tray24=new Tray(await app.getFileIcon(process.execPath))
+ tray24.on('click',()=>{if(win&&!win.isDestroyed())win.show()})
+ tray24.setContextMenu(Menu.buildFromTemplate([{label:'打开工作台',click:()=>win.show()},{label:'退出',click:()=>app.quit()}]))
+}
 
 async function createStudio(compact=false){
  const slot=[0,1,2,3,4,5].find(k=>![...windows.values()].some(x=>x.slot===k))
@@ -749,7 +805,7 @@ async function createStudio(compact=false){
  ready=true
  return win
 }
-app.on('second-instance',()=>{const w=windows.keys().next().value;if(w&&!test){w.restore();w.show();w.focus()}})
+app.on('second-instance',(_,args)=>{if(args.includes('--worker38'))return;const w=windows.keys().next().value;if(w&&!test){w.restore();w.show();w.focus()}})
 app.whenReady().then(async()=>{
  db=new DatabaseSync(path.join(profile,'studio.sqlite'))
  db.exec('PRAGMA busy_timeout=8000');if(test)db.exec('PRAGMA journal_mode=WAL')
@@ -786,7 +842,7 @@ app.whenReady().then(async()=>{
  power.on('suspend',()=>{stopDialogue();localPet.stop()})
  power.on('lock-screen',()=>{stopDialogue();localPet.stop()})
  power.on('resume',()=>{notify24({kind:'wake'});scan().catch(()=>{})})
- if(!test)win.show()
+ if(!test&&!process.argv.includes('--worker38'))win.show()
  if(test)console.log('startup',Math.round(process.uptime()*1000),'ms rss',process.memoryUsage().rss)
  await discovery
  if(!test||process.env.AINCRAD_SCHEDULE37==='1'){
@@ -795,11 +851,17 @@ app.whenReady().then(async()=>{
    const refresh37=setInterval(sync,6*3600000);refresh37.unref();sync()
    app.once('before-quit',()=>clearInterval(refresh37))
   }
-  const poll=()=>tick37().catch(()=>console.warn('计划检查失败'))
-  const timer=setInterval(poll,test?500:15000);timer.unref();poll()
-  app.once('before-quit',()=>{closed37=true;clearInterval(timer)})
+  scheduler38()
  }
- if(!test)try{mount24()}catch{console.warn("tray unavailable")}
+ if(!test)try{
+  await mount24()
+  if(process.argv.includes('--worker38')){
+   let quitting=false
+   app.once('before-quit',()=>{quitting=true})
+   win.on('close',event=>{if(!quitting){event.preventDefault();stopDialogue(win);win.hide()}})
+   tray24.setToolTip('Aincrad · 后台调度中 · 从托盘退出')
+  }
+ }catch{console.warn("tray unavailable");win.show()}
  for(const r of all("SELECT t.id FROM tasks t JOIN resume8 r ON r.task=t.id WHERE t.status IN ('blocked','failed')")){
  try{await handle('resume8',r.id,true)}catch{ /* keep blocked if project no longer matches */ }
  }

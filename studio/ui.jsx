@@ -96,6 +96,11 @@ function Agent12({s,project,jump,local}){
  const [tools19,Tools19]=useState(false)
  const [auto17,Auto17]=useState(true)
  const [mode15,Mode15]=useState('dev')
+ const [hours38,H38]=useState(0),[count38,C38]=useState(3)
+ const [label38,L38]=useState(''),[,render38]=useState(0)
+ const key38='templates38:'+project
+ const saved38=(()=>{try{return JSON.parse(localStorage.getItem(key38)||'[]').filter(t=>typeof t.text==='string'&&typeof t.name==='string'&&['guided','dev','review'].includes(t.mode)).slice(0,12)}catch{return []}})()
+ const save38=rows=>{localStorage.setItem(key38,JSON.stringify(rows));L38('');render38(x=>x+1)}
  const [due37,Due37]=useState('')
  const templates37=[['缺陷修复','guided','先复现并定位根因，再最小修复并补回归测试：'],['并行开发','dev','按接口契约拆分前后端，独立工作树并行开发，合并后联合验收：'],['风险审阅','review','只读检查以下范围，按风险列出文件、证据与复现步骤：']]
  const key12=scope+'agent12:'+project
@@ -116,13 +121,13 @@ function Agent12({s,project,jump,local}){
  const key=id()
  try{
  if(due37&&(!Number.isFinite(Date.parse(due37))||Date.parse(due37)<=Date.now()))throw Error('请选择未来时间')
- await call('send',{due37:due37?Date.parse(due37):0,thread:key,project,smart20,tools19,rag18,auto17,mode15,tools14,backup:backup14,resume14,member:'a',model:services[0],other:services[1],team:true,question:goal.trim()})
- localStorage[key12]=key;K(key);G('');Due37('')
+ await call('send',{hours38:due37?hours38:0,count38:due37&&hours38?count38:1,due37:due37?Date.parse(due37):0,thread:key,project,smart20,tools19,rag18,auto17,mode15,tools14,backup:backup14,resume14,member:'a',model:services[0],other:services[1],team:true,question:goal.trim()})
+ localStorage[key12]=key;K(key);G('');Due37('');H38(0)
  }catch(err){E(err.message)}finally{lock.current=false;B(false)}
  }
  return <>
  {row&&<><div className="row"><b className="grow clip">{row.question}</b><button onClick={()=>jump(row)}>转到会话 ↗</button></div>
- <div aria-live="polite" className="signal12">{row.status==='pending'?'已预约 · '+new Date(+row.answer).toLocaleString():active(row)?running.map(x=>x.model+' · '+x.task).join('　')||events.at(-1)?.task||'准备中':row.status==='completed'?(row.answer?.startsWith('待审批')?'待审批 · 检查补丁后再合入':'已交付'):'已停止 · 在会话中查看原因'}</div>
+ <div aria-live="polite" className="signal12">{row.status==='pending'?(+row.answer<0?'已暂停 · ':'已预约 · ')+new Date(Math.abs(+row.answer)).toLocaleString():active(row)?running.map(x=>x.model+' · '+x.task).join('　')||events.at(-1)?.task||'准备中':row.status==='completed'?(row.answer?.startsWith('待审批')?'待审批 · 检查补丁后再合入':'已交付'):'已停止 · 在会话中查看原因'}</div>
  {active(row)&&<div className="row"><small className="grow">{s.reviews15?.[row.id]?'已请求暂停 · 当前调用结束后等待':'后台执行中 · 可切换会话或最小化'}</small><Gate15 s={s} row={row}/><button onClick={()=>call('stop',row.id)}>停止任务</button></div>}
  {events.some(t=>t.task==='上下文压缩')&&<details><summary>规划记录 · 已压缩 {events.filter(t=>t.task==='上下文压缩').length} 份上下文</summary>{events.filter(t=>t.task==='上下文压缩').map(t=><p key={t.text}>{t.text}</p>)}</details>}
  {s.accepting?.includes(row.id)&&<Append10 key={row.id} id={row.id} row={row}/>}
@@ -140,10 +145,16 @@ function Agent12({s,project,jump,local}){
  {!quick&&mode15!=='review'&&<label className="tools14"><input type="checkbox" checked={tools14} onChange={e=>Tools14(e.target.checked)}/>允许只读 Git 终端检查</label>}
  {!quick&&<details className="policy14"><summary>工作流模板与定时执行{due37?' · 已设时间':''}</summary>
  <div className="tools36">{templates37.map(([label,mode,text])=><button type="button" key={mode} onClick={()=>{Mode15(mode);G(old=>text+old.replace(/^(先复现并定位根因|按接口契约拆分前后端|只读检查以下范围)[^：]*：/,''))}}>{label}</button>)}</div>
- <label>执行一次 <input data-due37="" aria-label="计划时间" type="datetime-local" step="1" value={due37} onChange={x=>Due37(x.target.value)}/></label>
- <button type="button" onClick={()=>Due37('')}>清除时间</button>
- <small>工作台需运行。锁屏或休眠时等待，超过一小时失效。定时任务不带知识库或插件。</small></details>}
- {s.tasks.filter(t=>t.status==='pending'&&s.threads.some(h=>h.id===t.thread&&h.project===project)).map(t=><div className="row" key={t.id}><small className="grow clip">{new Date(+t.answer).toLocaleString()} · {t.question}</small><button onClick={()=>call('stop',t.id)}>取消计划</button></div>)}
+ <div className="tools36"><input placeholder="模板名 · 仅此项目" maxLength={32} value={label38} onChange={e=>L38(e.target.value)}/>
+ <button type="button" disabled={!project||!label38.trim()||!goal.trim()||saved38.length>=12||saved38.some(t=>t.name===label38.trim())} onClick={()=>save38([...saved38,{name:label38.trim(),text:goal,mode:mode15}])}>保存目标和模式</button></div>
+ {saved38.map(t=><div className="tools36" key={t.name}><button type="button" onClick={()=>{G(t.text);Mode15(t.mode)}}>{t.name}</button><button type="button" onClick={()=>save38(saved38.filter(x=>x!==t))}>删除</button></div>)}
+ <label>首次执行 <input data-due37="" aria-label="计划时间" type="datetime-local" step="1" value={due37} onChange={x=>Due37(x.target.value)}/></label>
+ {due37&&<><select aria-label="周期" value={hours38} onChange={e=>H38(+e.target.value)}>{['一次','每小时','每24小时','每7天'].map((x,i)=><option key={x} value={[0,1,24,168][i]}>{x}</option>)}</select>
+ {!!hours38&&<select aria-label="执行次数" value={count38} onChange={e=>C38(+e.target.value)}>{Array.from({length:9},(_,i)=><option key={i} value={i+2}>共 {i+2} 次</option>)}</select>}</>}
+ <button type="button" onClick={()=>{Due37('');H38(0)}}>清除时间</button>
+ <small>需运行工作台或后台托盘。成功后续排，跳过错过的周期。锁屏或休眠时等待，超过一小时失效。定时任务不带知识库或插件。</small></details>}
+ {s.tasks.filter(t=>t.status==='pending'&&s.threads.some(h=>h.id===t.thread&&h.project===project)).map(t=><div className="row" key={t.id}><small className="grow clip">{+t.answer<0?'已暂停 · ':''}{new Date(Math.abs(+t.answer)).toLocaleString()} · {t.question}</small>
+ <button data-pause38="" onClick={()=>call('pause38',{id:t.id,answer:t.answer,pause:+t.answer>0}).catch(e=>E(e.message))}>{+t.answer<0?'恢复':'暂停'}</button><button onClick={()=>call('stop',t.id)}>取消计划</button></div>)}
  <form className="row" onSubmit={start}><input data-goal12="" className="grow" value={goal} maxLength={6000} placeholder="描述开发需求，或输入「运行测试」「查看代码改动」…" onKeyDown={e=>{e.stopPropagation();if(e.nativeEvent.isComposing&&e.key==='Enter')e.preventDefault()}} onChange={e=>G(e.target.value)}/><button data-run12="" disabled={busy||!goal.trim()}>{({diff:'查看差异',test:'运行测试',install:'安装依赖'})[quick]||(due37?'预约执行':mode15==='review'?'开始审阅':'开始开发')}</button></form></>}
  <details className="policy14"><summary>工具与授权</summary><p>只读检查限文件清单、差异统计、空白及状态。安装、测试、运行生成代码另按开发授权执行。撤销后，下次启动任务时重新确认，不中止当前任务。</p><button data-revoke14="" onClick={async()=>{try{const n=await call('revoke14',{project});E(n?'已撤销本项目的会话授权':'没有可撤销的授权')}catch(e){E(e.message)}}}>撤销项目授权</button></details>
  {error&&<small role="alert">{error}</small>}

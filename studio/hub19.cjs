@@ -47,9 +47,7 @@ function parse34(v){
  if(!description||description.length>1024||!body||body.length>4800||v.text.includes('\0'))throw Error('技能说明或正文无效')
  return {kind:'skill',name:m[1],description:description.length>512?description.slice(0,509)+'…':description,body}
 }
-async function download34(url,sha){
- if(typeof url!=='string'||url.length>480||!/^https:\/\/raw\.githubusercontent\.com\/[\w-]+\/[\w.-]+\/[a-f0-9]{40}\/(?:[\w.-]+\/)*[\w.-]+\.md$/.test(url)||url.split('/').some(x=>x==='.'||x==='..'))throw Error('只允许 GitHub 固定提交的 Markdown 原文链接')
- if(typeof sha!=='string'||!/^[a-f0-9]{64}$/.test(sha))throw Error('请填写可信来源的 SHA-256')
+async function readMarkdown38(url){
  const res=await fetch(url,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(12000)})
  if(!res.ok||!res.body){await res.body?.cancel();throw Error('下载失败 '+res.status)}
  const parts=[];let n=0
@@ -59,6 +57,12 @@ async function download34(url,sha){
   parts.push(chunk)
  }
  const data=Buffer.concat(parts)
+ return data
+}
+async function download34(url,sha){
+ if(typeof url!=='string'||url.length>480||!/^https:\/\/raw\.githubusercontent\.com\/[\w-]+\/[\w.-]+\/[a-f0-9]{40}\/(?:[\w.-]+\/)*[\w.-]+\.md$/.test(url)||url.split('/').some(x=>x==='.'||x==='..'))throw Error('只允许 GitHub 固定提交的 Markdown 原文链接')
+ if(typeof sha!=='string'||!/^[a-f0-9]{64}$/.test(sha))throw Error('请填写可信来源的 SHA-256')
+ const data=await readMarkdown38(url)
  if(createHash('sha256').update(data).digest('hex')!==sha)throw Error('摘要不符，已拒绝')
  return new TextDecoder('utf-8',{fatal:true}).decode(data)
 }
@@ -93,6 +97,21 @@ function history36(item){
 function remember36(item){
  return [version36(item),...history36(item)].slice(0,4)
 }
+function compare38(before,after){
+ const lines=s=>s.replace(/\r\n/g,'\n').split('\n')
+ const a=lines(before),b=lines(after)
+ if(a.length*b.length>1000000)throw Error('差异过大')
+ const rows=Array.from({length:a.length+1},()=>new Uint16Array(b.length+1))
+ for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)
+  rows[i][j]=a[i]===b[j]?1+rows[i+1][j+1]:Math.max(rows[i+1][j],rows[i][j+1])
+ const out=[]
+ for(let i=0,j=0;i<a.length||j<b.length;){
+  if(a[i]===b[j]){i++;j++}
+  else if(j===b.length||(i<a.length&&rows[i+1][j]>=rows[i][j+1]))out.push('- '+(i+1)+' '+a[i++])
+  else out.push('+ '+(j+1)+' '+b[j++])
+ }
+ return out.join('\n')||'仅换行符不同'
+}
 function create({db,refresh,normalize,valid}){
  db.exec('CREATE TABLE IF NOT EXISTS hub19(id TEXT PRIMARY KEY,body TEXT);CREATE TABLE IF NOT EXISTS audit19(id TEXT PRIMARY KEY,at INTEGER,member TEXT,task TEXT,plugin TEXT,status TEXT)')
  const list=()=>db.prepare('SELECT body FROM hub19 ORDER BY rowid').all().map(r=>JSON.parse(r.body))
@@ -125,6 +144,20 @@ function create({db,refresh,normalize,valid}){
   refresh()
  }
  async function handle(v){
+  if(v.op==='discover38'||v.op==='compare38'){
+   const entry=catalog35.find(x=>x.name===v.name)
+   if(!entry)throw Error('不在内置目录中')
+   const url=entry.url.replace(/\/[a-f0-9]{40}\//,'/HEAD/')
+   const data=await readMarkdown38(url)
+   const sha=createHash('sha256').update(data).digest('hex')
+   if(v.op==='compare38'){
+    if(entry.sha===sha)return {sha,diff:'与内置版本一致'}
+    const before=await download34(entry.url,entry.sha)
+    return {sha,diff:compare38(before,new TextDecoder('utf-8',{fatal:true}).decode(data))}
+   }
+   return sha
+
+  }
   if(v.op==='decide'){
    const q=queue.get(v.id)
    if(!q)throw Error('审批已结束')

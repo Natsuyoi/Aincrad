@@ -390,6 +390,7 @@ export function Bench({assistant,activity20='',models=[],target,close,compose,mi
  <details><summary>历史副本 · {resources24.copies.length}</summary>
  <small>仅统计编译产物，不自动删除使用中的版本、依赖或个人数据。</small>
  {resources24.copies.map(x=><div key={x.name}>{x.name} · {(x.bytes/1048576).toFixed(1)} MiB</div>)}</details>
+ <button disabled={checking24||resources24.jobs>0} onClick={()=>inspect24('code38')}>清理脚本编译缓存</button>
  <button disabled={checking24||resources24.jobs>0||!resources24.bytes} title="仅清理全局 HTTP 缓存，需二次确认" onClick={()=>inspect24('clear')}>清理网页缓存 · {(resources24.bytes/1048576).toFixed(1)} MiB</button></div>}
  </details>
  {Object.entries(group).map(([dir,files])=><details open key={dir}><summary>{dir}</summary>{files.map(f=><button disabled={busy} key={f} title={f} className={doc?.file===f?'tint':''} onClick={()=>read(f)}>{f.split('/').at(-1)}</button>)}</details>)}</section>
